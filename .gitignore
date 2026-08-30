@@ -1,5 +1,8 @@
 # Cursor
 .cursor/
+AGENTS.md
+IDEA.md
+CURSOR_WORKFLOW.md
 
 # Secrets
 .env
