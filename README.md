@@ -85,7 +85,7 @@ On-device vision is **required** (pixels → boxes). DOM and regex are extra lay
 
 ## Status
 
-Early scaffolding. Implementation follows `CURSOR_WORKFLOW.md` (phases 0–9 for internals). Agent instructions: `AGENTS.md`.
+Phase 1: tab capture + in-memory canvas copy + local **NOT SENT** preview. Shared `SanitizedContext` types; `sendAgentStep` does not POST. No vision or VLM yet. Later work follows `CURSOR_WORKFLOW.md`. Agent instructions: `AGENTS.md`.
 
 ---
 
@@ -100,15 +100,38 @@ Early scaffolding. Implementation follows `CURSOR_WORKFLOW.md` (phases 0–9 for
 
 ## Setup
 
-Application code (extension, server, demo) is not in the tree yet. After Phase 0:
+Requires Python 3.11+ and Node 20+. Copy `.env.example` to `.env` when you add a VLM key (Phase 3). Never commit `.env`.
 
-1. Clone this repo.
-2. Run the FastAPI server (`GET /health`, then `POST /api/agent/step`).
-3. Load the unpacked Chrome extension from `extension/`.
-4. Open the demo portal.
-5. Set `VLM_API_KEY` in `.env` (never commit it).
+**Server** (from repo root):
 
-Exact commands will land with the scaffold.
+```bash
+python -m venv .venv
+source .venv/bin/activate
+pip install -r server/requirements.txt pytest
+python -m uvicorn server.api.main:app --reload --host 127.0.0.1 --port 8000
+```
+
+Health check: `curl http://127.0.0.1:8000/health` → `{"status":"ok","service":"privacylens"}`.
+
+`POST /api/agent/step` is not implemented yet.
+
+**Demo portal:**
+
+```bash
+python -m http.server 8080 --directory demo/enterprise-portal
+```
+
+Open [http://127.0.0.1:8080/](http://127.0.0.1:8080/) (home) or [reimbursement.html](http://127.0.0.1:8080/reimbursement.html).
+
+**Extension:**
+
+```bash
+cd extension && npm install && npm run build
+```
+
+Chrome → `chrome://extensions` → Developer mode → Load unpacked → select `extension/dist`. **Reload the extension after each rebuild** (stale service workers are common). Popup title is **PrivacyLens**.
+
+To try capture: keep the demo tab focused, open the popup, click **Capture visible tab**. The frame is shown locally with **NOT SENT**. DevTools Network should have no image payload. Capture is limited to the demo origin (port 8080).
 
 ---
 

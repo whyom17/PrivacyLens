@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="96" height="120" viewBox="0 0 96 120" role="img" aria-label="Demo badge photograph">
+  <rect width="96" height="120" fill="#c5d2e0"/>
+  <circle cx="48" cy="42" r="18" fill="#6b7c90"/>
+  <ellipse cx="48" cy="92" rx="28" ry="22" fill="#6b7c90"/>
+  <text x="48" y="116" text-anchor="middle" font-size="8" fill="#3d4a5c" font-family="sans-serif">DEMO FACE</text>
+</svg>

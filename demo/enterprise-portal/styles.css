@@ -1,0 +1,148 @@
+:root {
+  --navy: #0b2744;
+  --gold: #c4a35a;
+  --bg: #f4f1ea;
+  --text: #1a2330;
+  --muted: #5c6778;
+  --card: #fff;
+  --line: #d7d0c4;
+  font-family: "Noto Sans", "Segoe UI", system-ui, sans-serif;
+  color: var(--text);
+  background: var(--bg);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+}
+
+.bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  padding: 12px 24px;
+  background: var(--navy);
+  color: #fff;
+}
+
+.brand {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+}
+
+.mark {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 30% 30%, #fff 0 18%, var(--gold) 19% 42%, #1b4f8a 43% 100%);
+}
+
+.org {
+  margin: 0;
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  opacity: 0.85;
+}
+
+h1 {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 650;
+}
+
+nav a {
+  color: #dce7f5;
+  margin-left: 16px;
+  text-decoration: none;
+  font-size: 14px;
+}
+
+nav a[aria-current="page"] {
+  color: var(--gold);
+}
+
+.page {
+  max-width: 640px;
+  margin: 24px auto;
+  padding: 24px;
+  background: var(--card);
+  border: 1px solid var(--line);
+}
+
+.banner {
+  margin: 0 0 16px;
+  padding: 8px 10px;
+  background: #fff6db;
+  border: 1px solid #e6d59a;
+  font-size: 13px;
+}
+
+h2 {
+  margin-top: 0;
+}
+
+label {
+  display: block;
+  margin: 12px 0 4px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+input,
+select,
+textarea,
+button {
+  font: inherit;
+}
+
+input,
+select,
+textarea {
+  width: 100%;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+}
+
+.id-row {
+  display: flex;
+  gap: 16px;
+  align-items: flex-start;
+}
+
+.stack {
+  flex: 1;
+}
+
+#employee-photo {
+  border: 1px solid var(--line);
+  background: #e8eef5;
+}
+
+button,
+.cta {
+  display: inline-block;
+  margin-top: 16px;
+  padding: 10px 16px;
+  background: var(--navy);
+  color: #fff;
+  border: 0;
+  border-radius: 4px;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.success {
+  font-size: 18px;
+  color: #1b6b3a;
+}
+
+.muted {
+  color: var(--muted);
+}

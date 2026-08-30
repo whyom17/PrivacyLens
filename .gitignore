@@ -32,6 +32,7 @@ captures/
 *.jpg
 *.jpeg
 !demo/**/*.{png,jpg,jpeg}
+!extension/icons/*.png
 
 # OS / editor
 .DS_Store

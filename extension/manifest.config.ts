@@ -1,0 +1,41 @@
+import { defineManifest } from "@crxjs/vite-plugin";
+
+export default defineManifest({
+  manifest_version: 3,
+  name: "PrivacyLens",
+  version: "0.0.1",
+  description:
+    "On-device visual perception for a privacy-preserving browser agent.",
+  action: {
+    default_title: "PrivacyLens",
+    default_popup: "popup/index.html",
+    default_icon: {
+      "16": "icons/icon16.png",
+      "32": "icons/icon32.png",
+      "48": "icons/icon48.png",
+      "128": "icons/icon128.png",
+    },
+  },
+  icons: {
+    "16": "icons/icon16.png",
+    "32": "icons/icon32.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png",
+  },
+  side_panel: {
+    default_path: "sidepanel/index.html",
+  },
+  background: {
+    service_worker: "background/service-worker.ts",
+    type: "module",
+  },
+  content_scripts: [
+    {
+      matches: ["http://127.0.0.1:8080/*", "http://localhost:8080/*"],
+      js: ["content/index.ts"],
+      run_at: "document_idle",
+    },
+  ],
+  permissions: ["sidePanel", "storage", "offscreen", "activeTab"],
+  host_permissions: ["http://127.0.0.1:8080/*", "http://localhost:8080/*"],
+});
