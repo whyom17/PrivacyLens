@@ -1,0 +1,37 @@
+# Cursor
+.cursor/
+
+# Secrets
+.env
+.env.*
+!.env.example
+
+# Node
+node_modules/
+dist/
+*.tsbuildinfo
+
+# Python
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+
+# Models and captures (download via scripts; do not commit raw screens)
+models/**/*.onnx
+models/**/*.bin
+models/**/*.wasm
+!models/**/README.md
+captures/
+*.png
+*.jpg
+*.jpeg
+!demo/**/*.{png,jpg,jpeg}
+
+# OS / editor
+.DS_Store
+Thumbs.db
+*.log
+*.pem
