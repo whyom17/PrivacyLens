@@ -1,58 +1,107 @@
 import {
+  CAPTURE_AND_SANITIZE,
   CAPTURE_VISIBLE_TAB,
-  OFFSCREEN_INGEST_CAPTURE,
+  SCAN_DOM_PII,
+  type CaptureAndSanitizeRequest,
+  type CaptureAndSanitizeResponse,
   type CaptureVisibleTabRequest,
   type CaptureVisibleTabResponse,
   type OffscreenIngestResponse,
+  type ScanDomPiiResponse,
 } from "../utils/messages";
 import { DEMO_CAPTURE_HINT, isDemoCaptureUrl } from "../utils/origin";
-
-const OFFSCREEN_PATH = "offscreen/index.html";
+import {
+  ingestCaptureOffscreen,
+  sanitizeHeldFrameOffscreen,
+} from "./offscreenRpc";
+import { rememberSanitizedPayload } from "./agentStep";
+import { publishDashboard } from "./dashboardStore";
+import { logLocalTelemetry } from "../telemetry";
 
 function lastErrorMessage(): string | undefined {
   return chrome.runtime.lastError?.message;
 }
 
-async function ensureOffscreenDocument(): Promise<void> {
-  const contexts = await chrome.runtime.getContexts({
-    contextTypes: [chrome.runtime.ContextType.OFFSCREEN_DOCUMENT],
-  });
-  if (contexts.length > 0) {
-    return;
-  }
-  await chrome.offscreen.createDocument({
-    url: OFFSCREEN_PATH,
-    reasons: [chrome.offscreen.Reason.BLOBS],
-    justification:
-      "Decode the tab capture into an in-memory canvas copy. Never persist or upload the frame.",
-  });
+function isNoReceiver(message: string): boolean {
+  return message.includes("Receiving end");
 }
 
 async function ingestIntoCanvas(
   dataUrl: string,
 ): Promise<OffscreenIngestResponse> {
-  await ensureOffscreenDocument();
-  const response = (await chrome.runtime.sendMessage({
-    type: OFFSCREEN_INGEST_CAPTURE,
-    dataUrl,
-  })) as OffscreenIngestResponse | undefined;
+  try {
+    return await ingestCaptureOffscreen(dataUrl);
+  } catch (caught) {
+    const message =
+      caught instanceof Error ? caught.message : "Offscreen ingest failed.";
+    return { ok: false, error: { code: "offscreen_unreachable", message } };
+  }
+}
+
+async function injectDemoContentScript(tabId: number): Promise<void> {
+  const files = chrome.runtime.getManifest().content_scripts?.[0]?.js;
+  if (!files?.length) {
+    throw new Error("Manifest is missing the demo content script.");
+  }
+  await chrome.scripting.executeScript({
+    target: { tabId },
+    files,
+  });
+}
+
+export async function ensureDemoContentScript(tabId: number): Promise<void> {
+  await injectDemoContentScript(tabId);
+}
+
+async function requestDomScan(tabId: number): Promise<ScanDomPiiResponse> {
+  const response = (await chrome.tabs.sendMessage(tabId, {
+    type: SCAN_DOM_PII,
+  })) as ScanDomPiiResponse | undefined;
   const err = lastErrorMessage();
   if (err) {
-    return {
-      ok: false,
-      error: { code: "offscreen_unreachable", message: err },
-    };
+    throw new Error(err);
   }
   if (!response) {
     return {
       ok: false,
       error: {
-        code: "offscreen_no_response",
-        message: "Offscreen canvas document did not respond.",
+        code: "content_no_response",
+        message:
+          "Content script did not respond. Reload the demo page and extension.",
       },
     };
   }
   return response;
+}
+
+async function scanActiveTabDom(tabId: number): Promise<ScanDomPiiResponse> {
+  try {
+    return await requestDomScan(tabId);
+  } catch (caught) {
+    const message =
+      caught instanceof Error ? caught.message : "DOM scan message failed.";
+    if (!isNoReceiver(message)) {
+      return { ok: false, error: { code: "content_unreachable", message } };
+    }
+    try {
+      await injectDemoContentScript(tabId);
+      return await requestDomScan(tabId);
+    } catch (retryCaught) {
+      const retryMessage =
+        retryCaught instanceof Error
+          ? retryCaught.message
+          : "Content script inject failed.";
+      return {
+        ok: false,
+        error: {
+          code: "content_unreachable",
+          message: isNoReceiver(retryMessage)
+            ? "Content script is not on this tab. Reload http://127.0.0.1:8080 after loading the extension, then try again."
+            : retryMessage,
+        },
+      };
+    }
+  }
 }
 
 export async function captureVisibleDemoTab(): Promise<CaptureVisibleTabResponse> {
@@ -60,7 +109,10 @@ export async function captureVisibleDemoTab(): Promise<CaptureVisibleTabResponse
   const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
   const queryErr = lastErrorMessage();
   if (queryErr) {
-    return { ok: false, error: { code: "tab_query_failed", message: queryErr } };
+    return {
+      ok: false,
+      error: { code: "tab_query_failed", message: queryErr },
+    };
   }
   if (!tab?.id || tab.windowId === undefined) {
     return {
@@ -93,14 +145,18 @@ export async function captureVisibleDemoTab(): Promise<CaptureVisibleTabResponse
   }
   const captureErr = lastErrorMessage();
   if (captureErr) {
-    return { ok: false, error: { code: "capture_failed", message: captureErr } };
+    return {
+      ok: false,
+      error: { code: "capture_failed", message: captureErr },
+    };
   }
   if (!dataUrl || !dataUrl.startsWith("data:image/")) {
     return {
       ok: false,
       error: {
         code: "capture_empty",
-        message: "Capture returned no image. Reload the extension and try again.",
+        message:
+          "Capture returned no image. Reload the extension and try again.",
       },
     };
   }
@@ -119,6 +175,83 @@ export async function captureVisibleDemoTab(): Promise<CaptureVisibleTabResponse
   };
 }
 
+export async function captureAndSanitizeDemoTab(): Promise<CaptureAndSanitizeResponse> {
+  const capture = await captureVisibleDemoTab();
+  if (!capture.ok) {
+    return capture;
+  }
+
+  const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+  if (!tab?.id) {
+    return {
+      ok: false,
+      error: {
+        code: "no_active_tab",
+        message: "No active tab after capture.",
+      },
+    };
+  }
+
+  const domScan = await scanActiveTabDom(tab.id);
+  if (!domScan.ok) {
+    return domScan;
+  }
+
+  let sanitized;
+  try {
+    sanitized = await sanitizeHeldFrameOffscreen({
+      type: "OFFSCREEN_SANITIZE",
+      originalDataUrl: capture.previewDataUrl,
+      captureMs: capture.captureMs,
+      dom: domScan.scan,
+    });
+  } catch (caught) {
+    const message =
+      caught instanceof Error
+        ? caught.message
+        : "Offscreen sanitizer message failed.";
+    return { ok: false, error: { code: "offscreen_unreachable", message } };
+  }
+
+  if (!sanitized.ok) {
+    return sanitized;
+  }
+
+  const { result, sanitizedPayload } = sanitized;
+  rememberSanitizedPayload(sanitizedPayload);
+  logLocalTelemetry({
+    timings: result.timings,
+    visionBackend: result.visionBackend,
+    modelBytes: result.modelBytes,
+    detectionCounts: result.detectionCounts,
+    redactionCount: result.redactions.length,
+  });
+  void publishDashboard({
+    detectionCounts: result.detectionCounts,
+    lastTimings: result.timings,
+    visionBackend: result.visionBackend,
+    modelBytes: result.modelBytes,
+    originalPreviewDataUrl: result.originalPreviewDataUrl,
+    sanitizedPreviewDataUrl: result.sanitizedPreviewDataUrl,
+    error: null,
+  });
+  return {
+    ok: true,
+    originalPreviewDataUrl: result.originalPreviewDataUrl,
+    sanitizedPreviewDataUrl: result.sanitizedPreviewDataUrl,
+    width: result.width,
+    height: result.height,
+    pageUrl: result.pageUrl,
+    redactions: result.redactions,
+    elements: result.elements,
+    detectionCounts: result.detectionCounts,
+    timings: result.timings,
+    visionBackend: result.visionBackend,
+    modelBytes: result.modelBytes,
+    sanitizedPayload,
+  };
+}
+
 export function isCaptureRequest(
   message: unknown,
 ): message is CaptureVisibleTabRequest {
@@ -127,5 +260,16 @@ export function isCaptureRequest(
     message !== null &&
     "type" in message &&
     message.type === CAPTURE_VISIBLE_TAB
+  );
+}
+
+export function isCaptureAndSanitizeRequest(
+  message: unknown,
+): message is CaptureAndSanitizeRequest {
+  return (
+    typeof message === "object" &&
+    message !== null &&
+    "type" in message &&
+    message.type === CAPTURE_AND_SANITIZE
   );
 }

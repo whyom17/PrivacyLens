@@ -85,14 +85,14 @@ On-device vision is **required** (pixels → boxes). DOM and regex are extra lay
 
 ## Status
 
-Phase 1: tab capture + in-memory canvas copy + local **NOT SENT** preview. Shared `SanitizedContext` types; `sendAgentStep` does not POST. No vision or VLM yet. Later work follows `CURSOR_WORKFLOW.md`. Agent instructions: `AGENTS.md`.
+Phase 5: demo portal + judge-facing UX. Popup and side panel show live detection counts, timings, and Original / Sanitized / **Server received** (fetched from the inspector, not a mock). Short path still: form → Run agent → Confirm Submit. Inspector: [http://127.0.0.1:8000/inspector](http://127.0.0.1:8000/inspector). Workflow: `CURSOR_WORKFLOW.md`. Agent rules: `AGENTS.md`.
 
 ---
 
 ## Stack
 
 - **Extension:** Chrome Manifest V3, TypeScript, React (popup / side panel)
-- **Local ML:** ONNX Runtime Web / Transformers.js / MediaPipe; WebGPU with WASM fallback
+- **Local ML:** MediaPipe Tasks Vision (BlazeFace); WebGPU with WASM fallback
 - **Server:** Python FastAPI, cloud VLM (env key; swappable to open-weights)
 - **Demo:** local enterprise portal
 
@@ -100,7 +100,13 @@ Phase 1: tab capture + in-memory canvas copy + local **NOT SENT** preview. Share
 
 ## Setup
 
-Requires Python 3.11+ and Node 20+. Copy `.env.example` to `.env` when you add a VLM key (Phase 3). Never commit `.env`.
+Requires Python 3.11+ and Node 20+. Copy `.env.example` to `.env` and set `VLM_API_KEY`. Never commit `.env`.
+
+**Models** (once, needs network):
+
+```bash
+./models/download_models.sh
+```
 
 **Server** (from repo root):
 
@@ -113,7 +119,7 @@ python -m uvicorn server.api.main:app --reload --host 127.0.0.1 --port 8000
 
 Health check: `curl http://127.0.0.1:8000/health` → `{"status":"ok","service":"privacylens"}`.
 
-`POST /api/agent/step` is not implemented yet.
+`POST /api/agent/step` accepts only the sanitized schema. Inspector shows the **exact** last request body. If `VLM_API_KEY` is missing, the route returns 503 (fail closed).
 
 **Demo portal:**
 
@@ -131,7 +137,7 @@ cd extension && npm install && npm run build
 
 Chrome → `chrome://extensions` → Developer mode → Load unpacked → select `extension/dist`. **Reload the extension after each rebuild** (stale service workers are common). Popup title is **PrivacyLens**.
 
-To try capture: keep the demo tab focused, open the popup, click **Capture visible tab**. The frame is shown locally with **NOT SENT**. DevTools Network should have no image payload. Capture is limited to the demo origin (port 8080).
+To try Phase 5: start the server with a `VLM_API_KEY`, serve the demo on port 8080, load the unpacked extension. Short path: open [reimbursement.html](http://127.0.0.1:8080/reimbursement.html), popup **Run agent**. Confirm Submit on the **top** overlay (Submit stays visible). Portal success page shows **CLAIM SUBMITTED**. Toggle Original / Sanitized / Server received — the server pane is `GET /api/inspector/last`. Long path: start at [home](http://127.0.0.1:8080/). Detection tiles must change with the page (not a hardcoded “1 face”). DevTools: POST bodies are sanitized JPEG + metadata only.
 
 ---
 

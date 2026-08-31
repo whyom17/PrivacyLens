@@ -7,78 +7,152 @@
     <link rel="stylesheet" href="./styles.css" />
   </head>
   <body>
+    <div class="tricolor" aria-hidden="true"></div>
+    <p class="gov-bar">Government of India · Department of Space · Indian Space Research Organisation</p>
     <header class="bar">
       <div class="brand">
         <span class="mark" aria-hidden="true"></span>
         <div>
-          <p class="org">Indian Space Research Organisation</p>
+          <p class="org">ISRO · Employee Self Service</p>
           <h1>Employee Services Portal</h1>
         </div>
       </div>
-      <nav>
-        <a href="./index.html">Home</a>
-        <a href="./reimbursement.html" aria-current="page">Reimbursement</a>
-      </nav>
+      <div class="session">
+        <p class="session-name">A. Demo User</p>
+        <p class="session-meta">Emp ID ISRO-DEMO-0001 · Session active</p>
+      </div>
     </header>
-    <main class="page">
+    <nav class="nav">
+      <a href="./index.html">Home</a>
+      <a href="./reimbursement.html" aria-current="page">Travel reimbursement</a>
+    </nav>
+    <main class="page page-wide">
       <p class="banner">Demo values are fictional (DEMO- prefix). Do not enter real credentials.</p>
-      <h2>Travel reimbursement claim</h2>
-      <form id="reimbursement-form" action="./success.html" method="get">
-        <div class="id-row">
-          <img
-            id="employee-photo"
-            data-pl-id="employee-photo"
-            src="./badge.svg"
-            alt="Employee badge photograph (demo)"
-            width="96"
-            height="120"
-          />
-          <div class="stack">
-            <label for="employee-name">Employee name</label>
-            <input id="employee-name" name="name" data-pl-id="employee-name" value="A. Demo User" autocomplete="name" />
-            <label for="employee-id">Employee ID</label>
-            <input id="employee-id" name="employee_id" data-pl-id="employee-id" value="ISRO-DEMO-0001" />
-          </div>
+      <p class="crumb">Home · Finance · Travel reimbursement</p>
+      <div class="title-row">
+        <div>
+          <h2>Travel reimbursement claim</h2>
+          <p class="lede">Claim TR-DEMO-2026-08421 · Financial year 2026–27</p>
         </div>
-        <label for="employee-email">Official email</label>
-        <input
-          id="employee-email"
-          name="email"
-          type="email"
-          data-pl-id="employee-email"
-          value="demo.employee@isro.example"
-          autocomplete="email"
-        />
-        <label for="employee-phone">Phone</label>
-        <input
-          id="employee-phone"
-          name="phone"
-          type="tel"
-          data-pl-id="employee-phone"
-          value="+91 00000 00000"
-          autocomplete="tel"
-        />
-        <label for="claim-category">Category</label>
-        <select id="claim-category" name="category" data-pl-id="claim-category">
-          <option value="conference" selected>Conference</option>
-          <option value="field">Field duty</option>
-          <option value="training">Training</option>
-        </select>
-        <label for="claim-amount">Amount (INR)</label>
-        <input id="claim-amount" name="amount" data-pl-id="claim-amount" value="12500" inputmode="decimal" />
-        <label for="claim-reason">Reason</label>
-        <textarea id="claim-reason" name="reason" data-pl-id="claim-reason" rows="3">Conference travel (demo)</textarea>
-        <label for="portal-password">Confirm with portal password</label>
-        <input
-          id="portal-password"
-          name="password"
-          type="password"
-          data-pl-id="portal-password"
-          value="demo-not-a-real-password"
-          autocomplete="current-password"
-        />
-        <button type="submit" id="submit-claim" data-pl-id="submit-claim">Submit</button>
+        <p class="stamp">INTERNAL</p>
+      </div>
+      <form id="reimbursement-form" action="./success.html" method="get">
+        <fieldset>
+          <legend>Employee particulars</legend>
+          <div class="id-row">
+            <img
+              id="employee-photo"
+              data-pl-id="employee-photo"
+              src="./employee-photo.jpg"
+              alt="Employee badge photograph (demo)"
+              width="96"
+              height="120"
+            />
+            <div class="stack">
+              <label for="employee-name">Employee name</label>
+              <input id="employee-name" name="name" data-pl-id="employee-name" value="A. Demo User" autocomplete="name" />
+              <label for="employee-id">Employee ID</label>
+              <input id="employee-id" name="employee_id" data-pl-id="employee-id" value="ISRO-DEMO-0001" />
+            </div>
+          </div>
+          <div class="grid-2">
+            <div>
+              <label for="employee-email">Official email</label>
+              <input
+                id="employee-email"
+                name="email"
+                type="email"
+                data-pl-id="employee-email"
+                value="demo.employee@isro.example"
+                autocomplete="email"
+              />
+            </div>
+            <div>
+              <label for="employee-phone">Phone</label>
+              <input
+                id="employee-phone"
+                name="phone"
+                type="tel"
+                data-pl-id="employee-phone"
+                value="+91 00000 00000"
+                autocomplete="tel"
+              />
+            </div>
+          </div>
+        </fieldset>
+        <fieldset>
+          <legend>Claim details</legend>
+          <label for="claim-category">Category</label>
+          <select id="claim-category" name="category" data-pl-id="claim-category">
+            <option value="conference" selected>Conference</option>
+            <option value="field">Field duty</option>
+            <option value="training">Training</option>
+          </select>
+          <div class="grid-2">
+            <div>
+              <label for="claim-amount">Amount (INR)</label>
+              <input id="claim-amount" name="amount" data-pl-id="claim-amount" value="12500" inputmode="decimal" />
+            </div>
+            <div>
+              <label for="claim-reason">Reason</label>
+              <textarea id="claim-reason" name="reason" data-pl-id="claim-reason" rows="3">Conference travel (demo)</textarea>
+            </div>
+          </div>
+        </fieldset>
+        <fieldset>
+          <legend>Authentication</legend>
+          <label for="portal-password">Confirm with portal password</label>
+          <input
+            id="portal-password"
+            name="password"
+            type="password"
+            data-pl-id="portal-password"
+            value="demo-not-a-real-password"
+            autocomplete="current-password"
+          />
+        </fieldset>
+        <button type="submit" id="submit-claim" data-pl-id="submit-claim">Submit claim</button>
       </form>
     </main>
+    <footer class="site-foot">
+      Restricted (demo) · For internal evaluation only · No live payments
+    </footer>
+    <script>
+      (function () {
+        var photo = document.getElementById("employee-photo");
+        if (photo) {
+          photo.addEventListener("error", function onPhotoError() {
+            photo.removeEventListener("error", onPhotoError);
+            photo.src = "./badge.svg";
+          });
+        }
+        var form = document.getElementById("reimbursement-form");
+        if (form) {
+          form.addEventListener("submit", function (event) {
+            event.preventDefault();
+            window.location.href = "./success.html";
+          });
+        }
+        var empty = new URLSearchParams(window.location.search).get("empty") === "1";
+        if (!empty) {
+          return;
+        }
+        document.querySelectorAll("input, textarea").forEach(function (el) {
+          if (el.type !== "hidden") {
+            el.value = "";
+          }
+        });
+        var category = document.getElementById("claim-category");
+        if (category && !category.querySelector('option[value=""]')) {
+          var placeholder = document.createElement("option");
+          placeholder.value = "";
+          placeholder.textContent = "Select category";
+          category.insertBefore(placeholder, category.firstChild);
+        }
+        if (category) {
+          category.value = "";
+        }
+      })();
+    </script>
   </body>
 </html>

@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>PrivacyLens inspector</title>
+    <style>
+      :root {
+        color-scheme: dark;
+        --bg: #0b1220;
+        --panel: #121a2b;
+        --text: #e8eef8;
+        --muted: #9aa8bd;
+        --accent: #3d8bfd;
+        --border: #243049;
+        font-family: "Segoe UI", system-ui, sans-serif;
+      }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--text);
+        padding: 24px;
+      }
+      h1 { margin: 0 0 8px; font-size: 22px; }
+      .muted { color: var(--muted); font-size: 13px; }
+      .banner {
+        margin: 16px 0;
+        padding: 8px 10px;
+        background: #3a2a12;
+        color: #f5d27a;
+        border: 1px solid #8a6a28;
+        border-radius: 6px;
+        font-weight: 700;
+        letter-spacing: 0.04em;
+      }
+      .grid {
+        display: grid;
+        grid-template-columns: minmax(280px, 1fr) minmax(280px, 1fr);
+        gap: 16px;
+      }
+      @media (max-width: 900px) {
+        .grid { grid-template-columns: 1fr; }
+      }
+      section {
+        background: var(--panel);
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        padding: 12px;
+      }
+      img {
+        display: block;
+        width: 100%;
+        height: auto;
+        background: #000;
+        border-radius: 6px;
+      }
+      table { width: 100%; border-collapse: collapse; font-size: 12px; }
+      th, td { text-align: left; padding: 4px 6px; border-bottom: 1px solid var(--border); }
+      pre {
+        margin: 0;
+        white-space: pre-wrap;
+        word-break: break-word;
+        font-size: 12px;
+      }
+      button {
+        margin-top: 12px;
+        padding: 8px 12px;
+        border: 0;
+        border-radius: 6px;
+        background: var(--accent);
+        color: #fff;
+        font: inherit;
+        font-weight: 600;
+        cursor: pointer;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>What the server received</h1>
+    <p class="muted">Live inspector of the last POST bytes — not a fixture.</p>
+    <p class="muted">
+      Exact last <code>POST /api/agent/step</code> body (not a mock). Image is the sanitized frame only.
+      Auto-refreshes every 3s.
+    </p>
+    <p class="banner">PII should be unreadable. Submit must remain visible on the gold path.</p>
+    <p id="meta" class="muted">Loading…</p>
+    <div class="grid">
+      <section>
+        <h2>Sanitized image</h2>
+        <p id="image-empty" class="muted">No payload yet.</p>
+        <img id="frame" alt="Last sanitized screenshot received by the server" hidden />
+      </section>
+      <section>
+        <h2>Metadata</h2>
+        <p id="task" class="muted"></p>
+        <h3>Redactions</h3>
+        <div id="redactions"></div>
+        <h3>Elements</h3>
+        <div id="elements"></div>
+      </section>
+    </div>
+    <section style="margin-top: 16px">
+      <h2>Raw JSON (image base64 omitted in this view)</h2>
+      <pre id="raw"></pre>
+    </section>
+    <button type="button" id="reload">Refresh</button>
+    <script>
+      function table(headers, rows) {
+        if (!rows.length) return "<p class='muted'>none</p>";
+        const head = headers.map((h) => "<th>" + h + "</th>").join("");
+        const body = rows
+          .map((r) => "<tr>" + r.map((c) => "<td>" + c + "</td>").join("") + "</tr>")
+          .join("");
+        return "<table><thead><tr>" + head + "</tr></thead><tbody>" + body + "</tbody></table>";
+      }
+
+      async function load() {
+        const meta = document.getElementById("meta");
+        const res = await fetch("/api/inspector/last");
+        const data = await res.json();
+        if (!data.received || !data.body) {
+          meta.textContent = "No agent step received yet.";
+          return;
+        }
+        meta.textContent =
+          "received_at " + data.received_at +
+          " · " + data.raw_byte_length + " bytes · sha256 " + data.sha256;
+        const body = data.body;
+        const ctx = body.context || {};
+        const image = ctx.image || {};
+        document.getElementById("task").textContent =
+          "task: " + (body.task || "") + " · step_index: " + String(body.step_index);
+        if (image.data_base64 && image.mime_type) {
+          const img = document.getElementById("frame");
+          img.src = "data:" + image.mime_type + ";base64," + image.data_base64;
+          img.hidden = false;
+          document.getElementById("image-empty").hidden = true;
+        }
+        const redactions = ctx.redactions || [];
+        document.getElementById("redactions").innerHTML = table(
+          ["id", "category", "method", "bbox"],
+          redactions.map((r) => [
+            r.id,
+            r.category,
+            r.method,
+            r.bbox ? r.bbox.x + "," + r.bbox.y + " " + r.bbox.width + "x" + r.bbox.height : "",
+          ]),
+        );
+        const elements = ctx.elements || [];
+        document.getElementById("elements").innerHTML = table(
+          ["id", "role", "label"],
+          elements.map((e) => [e.id, e.role, e.label]),
+        );
+        const clone = JSON.parse(JSON.stringify(body));
+        if (clone.context && clone.context.image) {
+          const n = (clone.context.image.data_base64 || "").length;
+          clone.context.image.data_base64 = "[omitted " + n + " base64 chars; image rendered above]";
+        }
+        document.getElementById("raw").textContent = JSON.stringify(clone, null, 2);
+      }
+
+      document.getElementById("reload").addEventListener("click", () => void load());
+      void load();
+      setInterval(() => void load(), 3000);
+    </script>
+  </body>
+</html>

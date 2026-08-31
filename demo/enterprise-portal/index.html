@@ -7,26 +7,61 @@
     <link rel="stylesheet" href="./styles.css" />
   </head>
   <body>
+    <div class="tricolor" aria-hidden="true"></div>
+    <p class="gov-bar">Government of India · Department of Space · Indian Space Research Organisation</p>
     <header class="bar">
       <div class="brand">
         <span class="mark" aria-hidden="true"></span>
         <div>
-          <p class="org">Indian Space Research Organisation</p>
+          <p class="org">ISRO · Employee Self Service</p>
           <h1>Employee Services Portal</h1>
         </div>
       </div>
-      <nav>
-        <a href="./index.html" aria-current="page">Home</a>
-        <a href="./reimbursement.html">Reimbursement</a>
-      </nav>
+      <div class="session">
+        <p class="session-name">A. Demo User</p>
+        <p class="session-meta">Emp ID ISRO-DEMO-0001 · Session active</p>
+      </div>
     </header>
-    <main class="page">
-      <p class="banner">Internal demo — fake employee data only. Not a real ISRO system.</p>
-      <h2>Welcome</h2>
-      <p>Select a service to continue. The PrivacyLens short path starts on the reimbursement form.</p>
-      <a class="cta" href="./reimbursement.html" id="nav-reimbursement" data-pl-id="nav-reimbursement">
-        Open travel reimbursement
-      </a>
+    <nav class="nav">
+      <a href="./index.html" aria-current="page">Home</a>
+      <a href="./reimbursement.html">Travel reimbursement</a>
+    </nav>
+    <main class="page page-wide">
+      <p class="banner">Internal demo — fictional employee data only. Not a live ISRO system.</p>
+      <p class="kicker">Finance · Claims</p>
+      <h2>Welcome, A. Demo User</h2>
+      <p class="lede">
+        Select a service. PrivacyLens <strong>short path</strong> starts on a filled reimbursement form.
+        The <strong>long path</strong> starts here, then opens the claim form.
+      </p>
+      <ul class="cards">
+        <li class="card featured">
+          <p class="card-kicker">Active</p>
+          <h3>Travel reimbursement</h3>
+          <p>File conference, field, or training travel claims. Photo ID and portal password are required on submit.</p>
+          <p class="cta-row">
+            <a class="cta" href="./reimbursement.html" id="nav-reimbursement" data-pl-id="nav-reimbursement">
+              Open travel reimbursement
+            </a>
+            <a class="cta ghost" href="./reimbursement.html?empty=1" id="nav-reimbursement-empty" data-pl-id="nav-reimbursement-empty">
+              File a new claim (empty form)
+            </a>
+          </p>
+        </li>
+        <li class="card muted-card">
+          <p class="card-kicker">Unavailable in demo</p>
+          <h3>Leave balance</h3>
+          <p>Not wired for the PrivacyLens internals round.</p>
+        </li>
+        <li class="card muted-card">
+          <p class="card-kicker">Unavailable in demo</p>
+          <h3>Payslip</h3>
+          <p>Not wired for the PrivacyLens internals round.</p>
+        </li>
+      </ul>
     </main>
+    <footer class="site-foot">
+      Restricted (demo) · For internal evaluation only · No live payments
+    </footer>
   </body>
 </html>

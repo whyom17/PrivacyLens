@@ -24,7 +24,7 @@ body,
 html.popup-window,
 html.popup-window body,
 html.popup-window #root {
-  width: 360px;
+  width: 400px;
   min-height: 180px;
 }
 
@@ -97,6 +97,52 @@ button.capture:disabled {
   cursor: default;
 }
 
+button.capture.secondary {
+  margin-top: 10px;
+  background: #1a2f4d;
+  border: 1px solid var(--accent);
+}
+
+.task-label {
+  display: block;
+  margin-top: 10px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.task-input {
+  width: 100%;
+  margin-top: 4px;
+  padding: 6px 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+}
+
+.action-card {
+  margin-top: 10px;
+  padding: 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--panel);
+}
+
+.action-type {
+  margin: 0 0 6px;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.action-card a {
+  color: var(--accent);
+}
+
 .error {
   margin: 12px 0 0;
   padding: 8px 10px;
@@ -124,6 +170,53 @@ button.capture:disabled {
   border-radius: 6px;
 }
 
+.banner.ok {
+  background: #12331f;
+  color: #b6f0c8;
+  border-color: #2f7a4a;
+}
+
+.progress-note {
+  margin: 10px 12px 0;
+  font-size: 12px;
+}
+
+.step-log {
+  margin: 8px 0 0;
+  padding-left: 20px;
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.step-log li {
+  margin: 4px 0;
+}
+
+.toggle {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+
+.toggle button {
+  padding: 6px 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--panel);
+  color: var(--muted);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.toggle button.active {
+  background: #1a2f4d;
+  color: var(--text);
+  border-color: var(--accent);
+}
+
 .preview img {
   display: block;
   width: 100%;
@@ -131,4 +224,99 @@ button.capture:disabled {
   border: 1px solid var(--border);
   border-radius: 6px;
   background: #000;
+}
+
+.shell-wide {
+  max-width: 520px;
+}
+
+.status-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.pill {
+  margin: 0;
+  padding: 4px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+}
+
+.pill.ok {
+  background: #12331f;
+  color: #b6f0c8;
+  border: 1px solid #2f7a4a;
+}
+
+.pill.warn {
+  background: #3a2a12;
+  color: #f5d27a;
+  border: 1px solid #8a6a28;
+}
+
+.counts {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 6px;
+  margin-top: 12px;
+}
+
+.count-tile {
+  padding: 8px 4px;
+  text-align: center;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
+.count-num {
+  display: block;
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.count-label {
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+}
+
+.hint {
+  margin: 6px 0 0;
+  font-size: 11px;
+}
+
+.timings {
+  margin-top: 12px;
+  padding: 10px 12px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
+.timings h2 {
+  margin: 0 0 6px;
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+}
+
+.timings ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  font-size: 12px;
+}
+
+.toggle.three {
+  grid-template-columns: 1fr 1fr 1fr;
 }

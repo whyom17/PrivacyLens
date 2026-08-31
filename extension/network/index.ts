@@ -1,2 +1,2 @@
-export { sendAgentStep } from "./sendAgentStep";
-export type { AgentStepResult } from "./sendAgentStep";
+export { sendAgentStep, DEFAULT_AGENT_SERVER } from "./sendAgentStep";
+export type { AgentStepResult, AgentStepOptions } from "./sendAgentStep";

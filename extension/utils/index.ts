@@ -1,9 +1,11 @@
-export { DEMO_CAPTURE_HINT, isDemoCaptureUrl } from "./origin";
-export const DEMO_ORIGIN = "http://127.0.0.1:8080";
-
-export function assertChromeOk(): void {
-  const err = chrome.runtime.lastError;
-  if (err?.message) {
-    throw new Error(err.message);
-  }
-}
+export {
+  DEMO_CAPTURE_HINT,
+  isDemoCaptureUrl,
+} from "./origin";
+export {
+  CAPTURE_AND_SANITIZE,
+  CAPTURE_VISIBLE_TAB,
+  OFFSCREEN_INGEST_CAPTURE,
+  OFFSCREEN_SANITIZE,
+  SCAN_DOM_PII,
+} from "./messages";

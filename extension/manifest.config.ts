@@ -36,6 +36,23 @@ export default defineManifest({
       run_at: "document_idle",
     },
   ],
-  permissions: ["sidePanel", "storage", "offscreen", "activeTab"],
-  host_permissions: ["http://127.0.0.1:8080/*", "http://localhost:8080/*"],
+  permissions: [
+    "sidePanel",
+    "storage",
+    "offscreen",
+    "activeTab",
+    "scripting",
+  ],
+  host_permissions: [
+    "http://127.0.0.1:8080/*",
+    "http://localhost:8080/*",
+    "http://127.0.0.1:8000/*",
+    "http://localhost:8000/*",
+  ],
+  // MediaPipe BlazeFace compiles WASM in the offscreen document.
+  // MV3 allows wasm-unsafe-eval; it does not allow general unsafe-eval.
+  content_security_policy: {
+    extension_pages:
+      "script-src 'self' 'wasm-unsafe-eval'; object-src 'self';",
+  },
 });

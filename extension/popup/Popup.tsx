@@ -1,116 +1,122 @@
 import { useState } from "react";
-import type { LocalCapture } from "../capture/localCapture";
 import {
-  CAPTURE_VISIBLE_TAB,
-  type CaptureVisibleTabResponse,
+  CAPTURE_AND_SANITIZE,
+  RUN_AGENT_LOOP,
+  RUN_AGENT_STEP,
+  type CaptureAndSanitizeResponse,
+  type RunAgentLoopResponse,
+  type RunAgentStepResponse,
 } from "../utils/messages";
+import { Dashboard } from "../ui/Dashboard";
 
-type PopupView =
-  | { status: "idle" }
-  | { status: "capturing" }
-  | { status: "preview"; capture: LocalCapture }
-  | { status: "error"; message: string };
+const DEFAULT_TASK = "Submit reimbursement form";
 
-function requestCapture(): Promise<CaptureVisibleTabResponse> {
+function send<T>(message: object): Promise<T> {
   return new Promise((resolve, reject) => {
-    chrome.runtime.sendMessage(
-      { type: CAPTURE_VISIBLE_TAB },
-      (response: CaptureVisibleTabResponse | undefined) => {
-        const err = chrome.runtime.lastError?.message;
-        if (err) {
-          const reloadHint = err.includes("Receiving end")
-            ? "Reload the PrivacyLens extension on chrome://extensions, then try again."
-            : err;
-          reject(new Error(reloadHint));
-          return;
-        }
-        if (!response) {
-          reject(new Error("Capture returned no response. Reload the extension."));
-          return;
-        }
-        resolve(response);
-      },
-    );
+    chrome.runtime.sendMessage(message, (response: T | undefined) => {
+      const err = chrome.runtime.lastError?.message;
+      if (err) {
+        reject(new Error(err));
+        return;
+      }
+      if (response === undefined) {
+        reject(new Error("No response. Reload the PrivacyLens extension."));
+        return;
+      }
+      resolve(response);
+    });
   });
 }
 
 export function Popup() {
-  const [view, setView] = useState<PopupView>({ status: "idle" });
+  const [task, setTask] = useState(DEFAULT_TASK);
+  const [busy, setBusy] = useState(false);
+  const [runLabel, setRunLabel] = useState("Run agent");
+  const [localError, setLocalError] = useState<string | null>(null);
 
-  async function onCapture(): Promise<void> {
-    setView({ status: "capturing" });
+  async function onSanitize(): Promise<void> {
+    setBusy(true);
+    setLocalError(null);
     try {
-      const result = await requestCapture();
-      if (!result.ok) {
-        setView({ status: "error", message: result.error.message });
-        return;
-      }
-      setView({
-        status: "preview",
-        capture: {
-          kind: "unsanitized_local_capture",
-          previewDataUrl: result.previewDataUrl,
-          width: result.width,
-          height: result.height,
-          captureMs: result.captureMs,
-        },
+      const result = await send<CaptureAndSanitizeResponse>({
+        type: CAPTURE_AND_SANITIZE,
       });
+      if (!result.ok) {
+        setLocalError(result.error.message);
+      }
     } catch (caught) {
-      const message =
-        caught instanceof Error ? caught.message : "Capture failed.";
-      setView({ status: "error", message });
+      setLocalError(
+        caught instanceof Error ? caught.message : "Sanitize pipeline failed.",
+      );
+    } finally {
+      setBusy(false);
     }
   }
 
+  async function onAskVlm(): Promise<void> {
+    setBusy(true);
+    setLocalError(null);
+    try {
+      const result = await send<RunAgentStepResponse>({
+        type: RUN_AGENT_STEP,
+        task: task.trim() || DEFAULT_TASK,
+        stepIndex: 0,
+      });
+      if (!result.ok) {
+        setLocalError(result.error.message);
+      }
+    } catch (caught) {
+      setLocalError(
+        caught instanceof Error ? caught.message : "Agent step failed.",
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function onRunAgent(): Promise<void> {
+    setBusy(true);
+    setLocalError(null);
+    setRunLabel("Starting…");
+    try {
+      const result = await send<RunAgentLoopResponse>({
+        type: RUN_AGENT_LOOP,
+        task: task.trim() || DEFAULT_TASK,
+      });
+      if (!result.ok) {
+        setLocalError(result.error.message);
+      }
+    } catch (caught) {
+      setLocalError(
+        caught instanceof Error ? caught.message : "Agent loop failed.",
+      );
+    } finally {
+      setBusy(false);
+      setRunLabel("Run agent");
+    }
+  }
+
+  async function onOpenSidePanel(): Promise<void> {
+    const win = await chrome.windows.getCurrent();
+    if (win.id === undefined) {
+      setLocalError("Could not open the side panel (no window id).");
+      return;
+    }
+    await chrome.sidePanel.open({ windowId: win.id });
+  }
+
   return (
-    <main className="shell">
-      <header>
-        <p className="eyebrow">SIH 2026 · PS-26171</p>
-        <h1>PrivacyLens</h1>
-        <p className="tagline">
-          See and operate the screen without sending private information to the
-          AI server.
-        </p>
-      </header>
-
-      <section className="status">
-        <p>
-          Capture stays on this device. The sanitizer is not wired yet, so
-          nothing is sent to the server.
-        </p>
-        <button
-          type="button"
-          className="capture"
-          onClick={() => void onCapture()}
-          disabled={view.status === "capturing"}
-        >
-          {view.status === "capturing" ? "Capturing…" : "Capture visible tab"}
-        </button>
-      </section>
-
-      {view.status === "error" ? (
-        <p className="error" role="alert">
-          {view.message}
-        </p>
-      ) : null}
-
-      {view.status === "preview" ? (
-        <section className="preview">
-          <p className="banner" role="status">
-            NOT SENT
-          </p>
-          <img
-            src={view.capture.previewDataUrl}
-            alt="Local tab capture, not sent to any server"
-            width={view.capture.width}
-            height={view.capture.height}
-          />
-          <p className="muted">
-            {view.capture.width}×{view.capture.height} · {view.capture.captureMs}{" "}
-            ms · canvas copy held in the offscreen document
-          </p>
-        </section>
-      ) : null}
-    </main>
+    <Dashboard
+      compact
+      task={task}
+      onTaskChange={setTask}
+      busy={busy}
+      runLabel={busy ? runLabel : "Run agent"}
+      onRunAgent={() => void onRunAgent()}
+      onSanitize={() => void onSanitize()}
+      onAskVlm={() => void onAskVlm()}
+      onOpenSidePanel={() => void onOpenSidePanel()}
+      localError={localError}
+    />
   );
 }

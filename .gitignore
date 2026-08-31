@@ -26,6 +26,9 @@ __pycache__/
 models/**/*.onnx
 models/**/*.bin
 models/**/*.wasm
+models/**/*.tflite
+models/**/SIZE.txt
+extension/public/models/
 !models/**/README.md
 captures/
 *.png

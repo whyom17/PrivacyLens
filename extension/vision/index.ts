@@ -1,7 +1,9 @@
-/** Phase 2: on-device vision (pixels → boxes). Not implemented in Phase 0. */
-
-export type VisionStatus = "not_loaded";
-
-export function visionStatus(): VisionStatus {
-  return "not_loaded";
-}
+export type { VisionStatus } from "./faceDetector";
+export { visionStatus, warmVisionModels, detectFaces } from "./faceDetector";
+export type {
+  DetectionRegion,
+  DomScanResult,
+  SanitizeResultPayload,
+  SanitizeTimings,
+  VisionFaceResult,
+} from "./types";
