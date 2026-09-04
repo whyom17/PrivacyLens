@@ -19,7 +19,7 @@ from server.services.settings import Settings, get_settings
 from server.vlm.client import VlmClient, VlmConfigError, VlmError, build_vlm_client
 from server.vlm.parse import VlmParseError
 
-logger = logging.getLogger("privacylens")
+logger = logging.getLogger("securelens")
 STATIC_DIR = Path(__file__).resolve().parent.parent / "static"
 
 
@@ -34,12 +34,11 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
 
 
 app = FastAPI(
-    title="PrivacyLens",
+    title="SecureLens",
     version="0.3.0",
     description="Cloud VLM on sanitized visual context only. No secret strings.",
     lifespan=lifespan,
 )
-
 app.add_middleware(
     CORSMiddleware,
     allow_origin_regex=r"^(chrome-extension://.*|http://127\.0\.0\.1:(8000|8080|3000)|http://localhost:(8000|8080|3000))$",
@@ -75,7 +74,7 @@ def _inspector_payload(entry: LastRequest) -> dict[str, Any]:
 
 @app.get("/health")
 def health() -> dict[str, str]:
-    return {"status": "ok", "service": "privacylens"}
+    return {"status": "ok", "service": "securelens"}
 
 
 @app.get("/inspector")

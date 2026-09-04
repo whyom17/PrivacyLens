@@ -5,6 +5,9 @@
 
 import type { AgentAction, ActionType, UiElement } from "../schemas/contracts";
 import { ALLOWED_ACTIONS } from "./allowlist";
+import { tokenManager } from "../privacy/tokenManager";
+import { permissionManager } from "../privacy/permissionManager";
+import { auditLogger } from "../privacy/auditLogger";
 
 export const CONFIDENCE_THRESHOLD = 0.4;
 export const MAX_AGENT_STEPS = 12;
@@ -63,8 +66,25 @@ export function validateProposedAction(
   action: AgentAction,
   confidence: number,
   elements: readonly UiElement[],
+  context?: { sessionId?: string; tabId?: number; origin?: string },
 ): ValidateResult {
+  const permResult = permissionManager.checkActionPermission(
+    action,
+    elements,
+    context?.origin,
+  );
+  if (!permResult.allowed) {
+    auditLogger.log(
+      "validate",
+      "rejected",
+      `Permission denied: ${permResult.reason ?? "Policy violation"}`,
+      { actionType: action.type, target: action.target ?? undefined },
+    );
+    return fail("permission_denied", permResult.reason ?? "Permission denied.");
+  }
+
   if (!isAllowedActionType(action.type)) {
+    auditLogger.log("validate", "rejected", `Action type not allowlisted: ${action.type}`);
     return fail(
       "action_not_allowlisted",
       "The model proposed an action type that is not allowed.",
@@ -72,6 +92,7 @@ export function validateProposedAction(
   }
 
   if (!Number.isFinite(confidence) || confidence < CONFIDENCE_THRESHOLD) {
+    auditLogger.log("validate", "rejected", `Confidence ${confidence} below threshold ${CONFIDENCE_THRESHOLD}`);
     return fail(
       "confidence_too_low",
       "Action confidence is below the local threshold. Stopping.",
@@ -93,9 +114,35 @@ export function validateProposedAction(
   }
 
   if (action.value && looksLikeSecret(action.value)) {
+    auditLogger.log("security_alert", "rejected", "Secret string in action value blocked");
     return fail(
       "secret_value_rejected",
       "Action value looked like a secret and was dropped. Stopping.",
+    );
+  }
+
+  if (action.token_id) {
+    const resolvedToken = tokenManager.validateAndResolveToken(
+      action.token_id,
+      context?.sessionId ?? "",
+      context?.tabId ?? 1,
+      context?.origin ?? "http://localhost",
+    );
+    if (!resolvedToken) {
+      auditLogger.log(
+        "token_resolution",
+        "rejected",
+        `Token resolution failed for ${action.token_id}`,
+      );
+      return fail(
+        "token_invalid_or_expired",
+        "Action referenced an invalid, expired, replayed, or out-of-scope token. Stopping.",
+      );
+    }
+    auditLogger.log(
+      "token_resolution",
+      "success",
+      `Token ${action.token_id} validated successfully`,
     );
   }
 
@@ -157,6 +204,13 @@ export function validateProposedAction(
       );
     }
   }
+
+  auditLogger.log(
+    "validate",
+    "success",
+    `Action '${action.type}' validated successfully`,
+    { actionType: action.type, target: action.target ?? undefined },
+  );
 
   return { ok: true };
 }

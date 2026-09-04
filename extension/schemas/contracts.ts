@@ -17,10 +17,16 @@ export type ValueSource = "local_vault" | "user_prompt" | "existing_value";
 export type RedactionCategory =
   | "face"
   | "password"
+  | "secret"
   | "email"
   | "phone"
   | "id"
   | "name"
+  | "address"
+  | "payment_data"
+  | "government_id"
+  | "credential"
+  | "authentication_token"
   | "other_pii";
 
 export type RedactionMethod = "blackout" | "blur" | "mask";
@@ -47,6 +53,14 @@ export interface RedactionRegion {
   category: RedactionCategory;
   bbox: BBox;
   method: RedactionMethod;
+  source?: "dom" | "regex" | "vision" | "ner" | "checksum";
+  confidence?: number;
+}
+
+export interface TokenMetadata {
+  token_id: string;
+  category: RedactionCategory;
+  scope: "session" | "tab" | "origin";
 }
 
 export interface UiElement {
@@ -68,9 +82,12 @@ export interface Viewport {
 
 /** JSON body that matches the Python SanitizedContext model. */
 export interface SanitizedContextPayload {
+  version?: string;
+  session_id?: string;
   image: SanitizedImage;
   elements: readonly UiElement[];
   redactions: readonly RedactionRegion[];
+  tokens?: readonly TokenMetadata[];
   page_url: string;
   viewport: Viewport;
 }
@@ -81,6 +98,7 @@ export interface AgentAction {
   value_source: ValueSource | null;
   value_placeholder: string | null;
   value?: string | null;
+  token_id?: string | null;
 }
 
 export interface AgentStepRequest {
@@ -94,3 +112,4 @@ export interface AgentStepResponse {
   confidence: number;
   rationale: string;
 }
+

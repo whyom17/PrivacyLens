@@ -173,7 +173,7 @@ export async function sendAgentStep(
     const message =
       caught instanceof Error
         ? caught.message
-        : "Could not reach the PrivacyLens agent server.";
+        : "Could not reach the SecureLens agent server.";
     return {
       ok: false,
       error: {

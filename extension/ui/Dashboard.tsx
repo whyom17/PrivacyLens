@@ -145,7 +145,7 @@ export function Dashboard(props: {
     <main className={props.compact ? "shell" : "shell shell-wide"}>
       <header>
         <p className="eyebrow">SIH 2026 · PS-26171</p>
-        <h1>PrivacyLens</h1>
+        <h1>SecureLens</h1>
         <p className="tagline">
           On-device vision redacts PII before anything can leave this browser.
         </p>

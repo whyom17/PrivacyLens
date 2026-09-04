@@ -10,52 +10,151 @@ const EMAIL_RE =
 const PHONE_RE =
   /(?:\+?\d{1,3}[\s-]?)?(?:\(?\d{2,5}\)?[\s-]?)?\d{3,5}[\s-]?\d{4,6}/g;
 const EMPLOYEE_ID_RE =
-  /\b(?:ISRO[-_]?|EMP[-_]?|EID[-_]?)?[A-Z]{0,4}\d{3,6}(?:[-_]\d{2,6})?\b/gi;
-// Aadhaar-shaped: 12 digits in 4-4-4 groups. Format-only check — this is
-// NOT government checksum/Verhoeff validation, just a shape match for demo
-// redaction purposes (see README "What is NOT claimed").
-const INDIAN_ID_ISH_RE = /\b\d{4}\s?\d{4}\s?\d{4}\b/g;
-// PAN-shaped: 5 letters, 4 digits, 1 letter (e.g. ABCDE1234F). Format-only —
-// does not validate the real PAN structure's entity-type/checksum rules.
+  /\b(?:ISRO|EMP|EID)[-_]?[A-Z0-9]{3,8}(?:[-_]\d{2,6})?\b/gi;
+const INDIAN_ID_ISH_RE = /\b\d{4}[\s-]?\d{4}[\s-]?\d{4}\b/g;
 const PAN_ISH_RE = /\b[A-Z]{5}\d{4}[A-Z]\b/g;
-// IFSC-shaped: 4 letters, a literal 0, 6 alphanumerics (e.g. SBIN0001234).
-// Format-only — does not validate against a real bank/branch registry.
+const PASSPORT_RE = /\b[A-Z][0-9]{7,8}\b/g;
 const IFSC_ISH_RE = /\b[A-Z]{4}0[A-Z0-9]{6}\b/g;
+const SECRET_KEY_RE =
+  /\b(?:sk-(?:proj-)?[a-zA-Z0-9_-]{20,}|ghp_[a-zA-Z0-9]{36}|ak_[a-zA-Z0-9]{20,}|bearer\s+[a-zA-Z0-9._~+/-]+=*|eyJ[a-zA-Z0-9_-]+\.eyJ[a-zA-Z0-9_-]+\.[a-zA-Z0-9_-]+)\b/gi;
+const ADDRESS_RE =
+  /\b\d{1,5}\s+[A-Za-z0-9\s.,#-]+(?:Street|St|Road|Rd|Avenue|Ave|Boulevard|Blvd|Lane|Ln|Drive|Dr|Way|Postal|Pin\s*Code|Zip)\b/gi;
+const NAME_PATTERN_RE =
+  /\b(?:Name|Person|Employee|User|Applicant|Patient|Holder|Officer|Engineer|Doctor|Manager|Dr\.|Mr\.|Mrs\.|Ms\.)[\s:]+([A-Z][a-z]+(?:\s+[A-Z][a-z]+)+)\b/gi;
+
+const VERHOEFF_D = [
+  [0,1,2,3,4,5,6,7,8,9],
+  [1,2,3,4,0,6,7,8,9,5],
+  [2,3,4,0,1,7,8,9,5,6],
+  [3,4,0,1,2,8,9,5,6,7],
+  [4,0,1,2,3,9,5,6,7,8],
+  [5,9,8,7,6,0,1,2,3,4],
+  [6,5,9,8,7,1,0,2,3,4],
+  [7,6,5,9,8,2,1,0,3,4],
+  [8,7,6,5,9,3,2,1,0,4],
+  [9,8,7,6,5,4,3,2,1,0],
+];
+const VERHOEFF_P = [
+  [0,1,2,3,4,5,6,7,8,9],
+  [1,5,7,6,2,8,3,4,9,0],
+  [2,6,8,9,5,3,0,1,4,7],
+  [3,7,9,1,8,0,4,5,2,6],
+  [4,8,0,2,9,1,5,6,7,3],
+  [5,9,1,3,0,2,6,7,8,4],
+  [6,0,2,4,1,3,7,8,9,5],
+  [7,1,3,5,2,4,8,9,0,6],
+];
+
+export function isValidLuhn(digitsStr: string): boolean {
+  const clean = digitsStr.replace(/\D/g, "");
+  if (clean.length < 13 || clean.length > 19) return false;
+  let sum = 0;
+  let shouldDouble = false;
+  for (let i = clean.length - 1; i >= 0; i--) {
+    let digit = parseInt(clean.charAt(i), 10);
+    if (shouldDouble) {
+      digit *= 2;
+      if (digit > 9) digit -= 9;
+    }
+    sum += digit;
+    shouldDouble = !shouldDouble;
+  }
+  return sum % 10 === 0;
+}
+
+export function isValidVerhoeff(numStr: string): boolean {
+  const clean = numStr.replace(/\D/g, "");
+  if (clean.length !== 12) return false;
+  let c = 0;
+  const invertedArray = clean.split("").map(Number).reverse();
+  for (let i = 0; i < invertedArray.length; i++) {
+    c = VERHOEFF_D[c][VERHOEFF_P[i % 8][invertedArray[i]]];
+  }
+  return c === 0;
+}
 
 export function classifyTextPii(text: string): RedactionCategory | null {
   const trimmed = text.trim();
   if (!trimmed) {
     return null;
   }
+
+  // 1. Secret keys and tokens
+  SECRET_KEY_RE.lastIndex = 0;
+  if (SECRET_KEY_RE.test(trimmed)) {
+    SECRET_KEY_RE.lastIndex = 0;
+    return "secret";
+  }
+  SECRET_KEY_RE.lastIndex = 0;
+
+  // 2. Email addresses
+  EMAIL_RE.lastIndex = 0;
   if (EMAIL_RE.test(trimmed)) {
     EMAIL_RE.lastIndex = 0;
     return "email";
   }
   EMAIL_RE.lastIndex = 0;
+
+  // 3. Addresses
+  ADDRESS_RE.lastIndex = 0;
+  if (ADDRESS_RE.test(trimmed)) {
+    ADDRESS_RE.lastIndex = 0;
+    return "address";
+  }
+  ADDRESS_RE.lastIndex = 0;
+
+  // 4. Free-text names
+  NAME_PATTERN_RE.lastIndex = 0;
+  if (NAME_PATTERN_RE.test(trimmed)) {
+    NAME_PATTERN_RE.lastIndex = 0;
+    return "name";
+  }
+  NAME_PATTERN_RE.lastIndex = 0;
   
   const digits = trimmed.replace(/\D/g, "");
-  if (digits.length >= 10 && PHONE_RE.test(trimmed)) {
-    PHONE_RE.lastIndex = 0;
-    return "phone";
+
+  // 5. Payment data (Luhn checksum)
+  if (digits.length >= 13 && digits.length <= 19 && isValidLuhn(digits)) {
+    return "payment_data";
   }
-  PHONE_RE.lastIndex = 0;
-  
-  if (
-    EMPLOYEE_ID_RE.test(trimmed) ||
-    INDIAN_ID_ISH_RE.test(trimmed) ||
-    PAN_ISH_RE.test(trimmed) ||
-    IFSC_ISH_RE.test(trimmed)
-  ) {
-    EMPLOYEE_ID_RE.lastIndex = 0;
+
+  // 6. Aadhaar 12-digit Indian ID (Verhoeff checksum)
+  INDIAN_ID_ISH_RE.lastIndex = 0;
+  if (digits.length === 12 && INDIAN_ID_ISH_RE.test(trimmed)) {
     INDIAN_ID_ISH_RE.lastIndex = 0;
+    return isValidVerhoeff(digits) ? "government_id" : "id";
+  }
+  INDIAN_ID_ISH_RE.lastIndex = 0;
+
+  // 7. PAN card & Passport
+  PAN_ISH_RE.lastIndex = 0;
+  PASSPORT_RE.lastIndex = 0;
+  if (PAN_ISH_RE.test(trimmed) || PASSPORT_RE.test(trimmed)) {
     PAN_ISH_RE.lastIndex = 0;
+    PASSPORT_RE.lastIndex = 0;
+    return "government_id";
+  }
+  PAN_ISH_RE.lastIndex = 0;
+  PASSPORT_RE.lastIndex = 0;
+  
+  // 8. Explicit Employee ID & IFSC
+  EMPLOYEE_ID_RE.lastIndex = 0;
+  IFSC_ISH_RE.lastIndex = 0;
+  if (EMPLOYEE_ID_RE.test(trimmed) || IFSC_ISH_RE.test(trimmed)) {
+    EMPLOYEE_ID_RE.lastIndex = 0;
     IFSC_ISH_RE.lastIndex = 0;
     return "id";
   }
   EMPLOYEE_ID_RE.lastIndex = 0;
-  INDIAN_ID_ISH_RE.lastIndex = 0;
-  PAN_ISH_RE.lastIndex = 0;
   IFSC_ISH_RE.lastIndex = 0;
+
+  // 9. Phone numbers
+  PHONE_RE.lastIndex = 0;
+  if (digits.length >= 10 && digits.length <= 13 && PHONE_RE.test(trimmed)) {
+    PHONE_RE.lastIndex = 0;
+    return "phone";
+  }
+  PHONE_RE.lastIndex = 0;
   
   return null;
 }
@@ -116,7 +215,7 @@ export function iou(a: BBox, b: BBox): number {
   return inter / (areaA + areaB - inter);
 }
 
-/** Conservative union: merge overlapping same-category boxes. */
+/** Conservative union: merge overlapping same-category boxes with high overlap. */
 export function fuseDetections(
   regions: DetectionRegion[],
   imageWidth: number,
@@ -137,7 +236,8 @@ export function fuseDetections(
       if (existing.category !== candidate.category) {
         continue;
       }
-      if (iou(existing.bbox, candidate.bbox) < 0.25) {
+      // Require higher IoU (0.45) to avoid merging adjacent separate inputs or text lines
+      if (iou(existing.bbox, candidate.bbox) < 0.45) {
         continue;
       }
       const x1 = Math.min(existing.bbox.x, candidate.bbox.x);
@@ -181,6 +281,10 @@ export function protectSubmitControl(
     return regions;
   }
   return regions.filter((region) => {
+    // Submit control itself should not be redacted unless the redaction category is explicit secret/password
+    if (region.category === "password" || region.category === "secret") {
+      return true;
+    }
     const overlap = iou(region.bbox, submit);
     if (overlap >= 0.35) {
       return false;
@@ -193,3 +297,4 @@ export function protectSubmitControl(
     return !coversCenter;
   });
 }
+

@@ -46,7 +46,11 @@ captures/
 benchmark/reports/*.json
 benchmark/reports/*.md
 benchmark/reports/.bench-extension/
+benchmark/reports/.bench-resource-extension/
+benchmark/reports/.bench-latency-extension/
 benchmark/reports/.chrome-profile/
+benchmark/reports/.chrome-profile-resource/
+benchmark/reports/.chrome-profile-latency/
 !benchmark/reports/.gitkeep
 
 # OS / editor

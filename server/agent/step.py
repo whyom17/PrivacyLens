@@ -7,7 +7,7 @@ from server.vlm.client import VlmClient, VlmError
 from server.vlm.parse import parse_agent_step_response
 from server.vlm.prompt import build_planner_prompt
 
-logger = logging.getLogger("privacylens")
+logger = logging.getLogger("securelens")
 
 
 async def run_agent_step(

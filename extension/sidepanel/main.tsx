@@ -5,7 +5,7 @@ import "../popup/popup.css";
 
 const root = document.getElementById("root");
 if (!root) {
-  throw new Error("PrivacyLens side panel root missing");
+  throw new Error("SecureLens side panel root missing");
 }
 
 createRoot(root).render(

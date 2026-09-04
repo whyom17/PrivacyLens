@@ -2,12 +2,12 @@ import { defineManifest } from "@crxjs/vite-plugin";
 
 export default defineManifest({
   manifest_version: 3,
-  name: "PrivacyLens",
+  name: "SecureLens",
   version: "0.0.1",
   description:
-    "On-device visual perception for a privacy-preserving browser agent.",
+    "On-device visual perception & PII redaction for lightweight browser agents.",
   action: {
-    default_title: "PrivacyLens",
+    default_title: "SecureLens",
     default_popup: "popup/index.html",
     default_icon: {
       "16": "icons/icon16.png",

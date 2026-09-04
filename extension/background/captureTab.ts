@@ -244,6 +244,9 @@ export async function captureAndSanitizeDemoTab(): Promise<CaptureAndSanitizeRes
     modelBytes: result.modelBytes,
     detectionCounts: result.detectionCounts,
     redactionCount: result.redactions.length,
+    payloadBytes: result.payloadBytes,
+    heapBytes: result.heapBytes,
+    cacheHit: result.cacheHit,
   });
   void publishDashboard({
     detectionCounts: result.detectionCounts,
@@ -267,6 +270,9 @@ export async function captureAndSanitizeDemoTab(): Promise<CaptureAndSanitizeRes
     timings: result.timings,
     visionBackend: result.visionBackend,
     modelBytes: result.modelBytes,
+    cacheHit: result.cacheHit,
+    payloadBytes: result.payloadBytes,
+    heapBytes: result.heapBytes,
     sanitizedPayload,
   };
 }

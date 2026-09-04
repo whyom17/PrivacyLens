@@ -1,6 +1,6 @@
 # Threat model (one-pager)
 
-PrivacyLens's core claim is narrow and structural: **the cloud VLM never receives raw
+SecureLens's core claim is narrow and structural: **the cloud VLM never receives raw
 pixels or secret strings, because the client physically does not have a code path to
 send them.** Everything below is either enforced by a TypeScript type boundary, a
 server-side schema rejection, or an explicit fail-closed check — not a policy promise.
@@ -38,6 +38,6 @@ Maps to the locked invariants in `CURSOR_WORKFLOW.md`.
 
 ## The one-sentence version
 
-> PrivacyLens is a browser AI agent that can see and operate the screen without
+> SecureLens is a browser AI agent that can see and operate the screen without
 > sending private information to the AI server — enforced by a type boundary and
 > fail-closed checks on the client, not by a policy the server promises to follow.

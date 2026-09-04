@@ -36,10 +36,16 @@ export function emptyDetectionCounts(): Record<RedactionCategory, number> {
   return {
     face: 0,
     password: 0,
+    secret: 0,
     email: 0,
     phone: 0,
     id: 0,
     name: 0,
+    address: 0,
+    payment_data: 0,
+    government_id: 0,
+    credential: 0,
+    authentication_token: 0,
     other_pii: 0,
   };
 }

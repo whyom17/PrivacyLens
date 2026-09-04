@@ -1,0 +1,14 @@
+{
+  "name": "securelens-workspace",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "test": "python3 -m pytest server/tests && node scripts/test_redaction_precision.mjs && node scripts/test_extension_security.mjs && node scripts/test_robustness_and_failures.mjs && node scripts/test_pipeline_cache.mjs && node scripts/test_shadow_dom_and_iframes.mjs && node scripts/test_demo_path.mjs && node scripts/test_flight_booking_path.mjs",
+    "benchmark": "npm --prefix benchmark run eval:pii && npm --prefix benchmark run eval:visual && npm --prefix benchmark run eval:redaction && npm --prefix benchmark run resource-eval && npm --prefix benchmark run eval:latency",
+    "release": "node scripts/release_audit.mjs",
+    "build": "npm --prefix extension run build",
+    "server": "python3 -m uvicorn server.api.main:app --reload --host 127.0.0.1 --port 8000",
+    "demo": "python3 -m http.server 8080 --directory demo/enterprise-portal"
+  }
+}

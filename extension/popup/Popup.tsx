@@ -21,7 +21,7 @@ function send<T>(message: object): Promise<T> {
         return;
       }
       if (response === undefined) {
-        reject(new Error("No response. Reload the PrivacyLens extension."));
+        reject(new Error("No response. Reload the SecureLens extension."));
         return;
       }
       resolve(response);

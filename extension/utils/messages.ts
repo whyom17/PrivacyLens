@@ -49,6 +49,9 @@ export type CaptureAndSanitizeResponse =
       timings: import("../vision/types").SanitizeTimings;
       visionBackend: "webgpu" | "wasm";
       modelBytes: number;
+      cacheHit?: boolean;
+      payloadBytes?: number;
+      heapBytes?: number;
       sanitizedPayload: import("../schemas/contracts").SanitizedContextPayload;
     }
   | { ok: false; error: AgentError };

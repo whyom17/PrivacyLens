@@ -32,8 +32,8 @@ def build_planner_prompt(request: AgentStepRequest) -> str:
     return f"""You are a browser-agent planner. You see a SANITIZED screenshot only.
 
 Rules:
-- Black boxes, blur, and masks are PII that was already redacted. Do not ask for hidden values.
-- Do not invent, guess, or output passwords, emails, phone numbers, IDs, names, or face content.
+- Black boxes, blur, and masks are PII that was already redacted on-device. Do not ask for hidden values.
+- Do not invent, guess, or output secret string values (such as passwords, tokens, SSNs, credit card numbers, or full names).
 - Reply with a single JSON object only (no markdown) matching:
   {{
     "action": {{
@@ -46,14 +46,13 @@ Rules:
     "confidence": 0.0,
     "rationale": "non-sensitive explanation"
   }}
-- Use `target` from the element id list.
-- If the page is the portal home, click or navigate `nav-reimbursement` (or `nav-reimbursement-empty`) to open the form.
-- To fill a field, use `type` with `value_source` (`local_vault` for demo profile fields, `existing_value` if already filled). Never put secrets in `value`.
-- To choose a category, use `select` on `claim-category` with `value` matching a visible option label such as Conference.
-- When the reimbursement form is ready, click `submit-claim`.
-- After the success page, return type=done.
-- `value` is allowed only for non-secret UI already visible in the metadata (for example select option "Conference").
-- Unknown action types are invalid. High-risk submit is still just `click` on the Submit control.
+- Use `target` from the provided UI element id list.
+- To fill a field, use `type` with `value_source` (`local_vault` for stored profile/credential fields, `user_prompt` if requesting user input, `existing_value` if already filled). Never put secrets in `value`.
+- Redacted fields (e.g. password or secret inputs) appear blacked out. A blacked-out field is already pre-filled.
+- Do not repeatedly re-type into fields that are already filled or redacted unless the user explicitly requested a change.
+- When the requested task is fully accomplished or a final confirmation/success screen is reached, return type=done.
+- `value` is allowed only for non-secret UI choices already visible in the metadata or explicit user input.
+- Unknown action types are invalid. High-risk submit actions use `click` on the Submit/Confirm control.
 
 User task: {request.task}
 Step index: {request.step_index}

@@ -1,7 +1,7 @@
 [project]
-name = "privacylens-server"
-version = "0.0.1"
-description = "PrivacyLens FastAPI server (sanitized context only)"
+name = "securelens-server"
+version = "0.3.0"
+description = "SecureLens FastAPI server (sanitized context only)"
 requires-python = ">=3.11"
 dependencies = [
   "fastapi>=0.115.0",

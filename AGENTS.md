@@ -1,10 +1,10 @@
-# AGENTS.md — PrivacyLens
+# AGENTS.md — SecureLens
 
 Instructions for Cursor agents working in this repo. Follow these over generic habits. Product and phase order live in `CURSOR_WORKFLOW.md`. Problem statement: `IDEA.md` (SIH 2026 PS-26171).
 
 ## What this is
 
-PrivacyLens is a Chrome MV3 extension + FastAPI server + mock ISRO portal. On-device vision and PII redaction run **before** any network call. A cloud VLM reasons only on **sanitized** context and returns structured actions. The extension **validates and executes** locally. Secrets never go to or from the server.
+SecureLens is a Chrome MV3 extension + FastAPI server + mock ISRO portal. On-device vision and PII redaction run **before** any network call. A cloud VLM reasons only on **sanitized** context and returns structured actions. The extension **validates and executes** locally. Secrets never go to or from the server.
 
 ## Before you write code
 

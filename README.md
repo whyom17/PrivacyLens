@@ -1,10 +1,10 @@
-# PrivacyLens
+# SecureLens
 
 **Privacy-preserving on-device vision agent for browser automation**
 
 SIH 2026 · Problem Statement **26171** · Indian Space Research Organisation (ISRO) · Theme: Smart Automation
 
-> PrivacyLens is a browser AI agent that can see and operate the screen without sending private information to the AI server.
+> SecureLens is a browser AI agent that can see and operate the screen without sending private information to the AI server.
 
 [Repository](https://github.com/whyom17/PrivacyLens)
 
@@ -14,7 +14,7 @@ SIH 2026 · Problem Statement **26171** · Indian Space Research Organisation (I
 
 Browser agents usually screenshot the page and send it to a cloud model. That image can include passwords, faces, IDs, and other PII. Privacy becomes a policy promise, not a guarantee.
 
-PrivacyLens enforces a **privacy boundary on the device**:
+SecureLens enforces a **privacy boundary on the device**:
 
 ```
 Capture → local vision + PII detection → redaction → sanitized context → cloud VLM → action proposal → local validation → execute
@@ -119,7 +119,7 @@ pip install -r server/requirements.txt pytest
 python -m uvicorn server.api.main:app --reload --host 127.0.0.1 --port 8000
 ```
 
-Health check: `curl http://127.0.0.1:8000/health` → `{"status":"ok","service":"privacylens"}`.
+Health check: `curl http://127.0.0.1:8000/health` → `{"status":"ok","service":"securelens"}`.
 
 `POST /api/agent/step` accepts only the sanitized schema. Inspector shows the **exact** last request body. If `VLM_API_KEY` is missing, the route returns 503 (fail closed).
 
@@ -137,7 +137,7 @@ Open [http://127.0.0.1:8080/](http://127.0.0.1:8080/) (home) or [reimbursement.h
 cd extension && npm install && npm run build
 ```
 
-Chrome → `chrome://extensions` → Developer mode → Load unpacked → select `extension/dist`. **Reload the extension after each rebuild** (stale service workers are common). Popup title is **PrivacyLens**.
+Chrome → `chrome://extensions` → Developer mode → Load unpacked → select `extension/dist`. **Reload the extension after each rebuild** (stale service workers are common). Popup title is **SecureLens**.
 
 To try Phase 5: start the server with a `VLM_API_KEY`, serve the demo on port 8080, load the unpacked extension. Short path: open [reimbursement.html](http://127.0.0.1:8080/reimbursement.html), popup **Run agent**. Confirm Submit on the **top** overlay (Submit stays visible). Portal success page shows **CLAIM SUBMITTED**. Toggle Original / Sanitized / Server received — the server pane is `GET /api/inspector/last`. Long path: start at [home](http://127.0.0.1:8080/). Detection tiles must change with the page (not a hardcoded “1 face”). DevTools: POST bodies are sanitized JPEG + metadata only.
 

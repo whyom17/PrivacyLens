@@ -31,9 +31,20 @@ function warmModelsBestEffort(): void {
 
 chrome.runtime.onInstalled.addListener(() => {
   void chrome.sidePanel.setPanelBehavior({ openPanelOnActionClick: false });
+  if (typeof chrome !== "undefined" && chrome.storage?.session?.setAccessLevel) {
+    void chrome.storage.session.setAccessLevel({
+      accessLevel: "TRUSTED_AND_UNTRUSTED_CONTEXTS",
+    }).catch(() => undefined);
+  }
   void seedDemoVaultIfMissing();
   warmModelsBestEffort();
 });
+
+if (typeof chrome !== "undefined" && chrome.storage?.session?.setAccessLevel) {
+  void chrome.storage.session.setAccessLevel({
+    accessLevel: "TRUSTED_AND_UNTRUSTED_CONTEXTS",
+  }).catch(() => undefined);
+}
 
 void seedDemoVaultIfMissing();
 

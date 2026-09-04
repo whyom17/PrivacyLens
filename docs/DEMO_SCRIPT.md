@@ -14,7 +14,7 @@ unpacked extension loaded and reloaded after the latest build.
 > the cloud, then trusting the company's policy to not misuse whatever's in that
 > screenshot: your password, your face, your ID. Google's own Mariner was shut down
 > in 2026, and the privacy/cost problem of that screenshot-everything approach is
-> part of why. PrivacyLens redacts on the device, before the network call exists —
+> part of why. SecureLens redacts on the device, before the network call exists —
 > so there's no raw screenshot to trust anyone with in the first place."
 
 ## Beat 1 — Original (local only)

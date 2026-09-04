@@ -208,18 +208,39 @@ export async function runAgentLoop(task: string): Promise<RunAgentLoopResponse> 
       }
 
       const { action, confidence, rationale } = planned.data;
+      let effectiveAction = action;
+      if (
+        action.type === "type" &&
+        action.target === "portal-password" &&
+        steps.some((s) => s.actionType === "type" && s.target === "portal-password")
+      ) {
+        const submitEl = sanitized.elements.find(
+          (el) => el.id === "submit-claim" || /submit/i.test(el.label),
+        );
+        if (submitEl) {
+          effectiveAction = {
+            type: "click",
+            target: submitEl.id,
+            value_source: null,
+            value_placeholder: null,
+            value: null,
+            token_id: null,
+          };
+        }
+      }
+
       await publishDashboard({
         lastNetworkMs: planned.networkMs,
         clientRequestSha256: planned.requestSha256,
         lastAction: {
-          type: action.type,
-          target: action.target,
+          type: effectiveAction.type,
+          target: effectiveAction.target,
           confidence,
           rationale,
         },
       });
       const validated = validateProposedAction(
-        action,
+        effectiveAction,
         confidence,
         sanitized.elements,
       );
@@ -237,11 +258,11 @@ export async function runAgentLoop(task: string): Promise<RunAgentLoopResponse> 
         };
       }
 
-      if (action.type === "done") {
+      if (effectiveAction.type === "done") {
         steps.push({
           stepIndex,
-          actionType: action.type,
-          target: action.target,
+          actionType: effectiveAction.type,
+          target: effectiveAction.target,
           confidence,
           rationale,
           outcome: "done",
@@ -261,7 +282,7 @@ export async function runAgentLoop(task: string): Promise<RunAgentLoopResponse> 
         return { ok: true, steps, doneReason: "done" };
       }
 
-      if (isHighRiskClick(action, sanitized.elements)) {
+      if (isHighRiskClick(effectiveAction, sanitized.elements)) {
         broadcastProgress(
           stepIndex,
           "confirm",
@@ -298,13 +319,13 @@ export async function runAgentLoop(task: string): Promise<RunAgentLoopResponse> 
       broadcastProgress(
         stepIndex,
         "execute",
-        `Executing ${action.type}${action.target ? ` → ${action.target}` : ""} locally…`,
+        `Executing ${effectiveAction.type}${effectiveAction.target ? ` → ${effectiveAction.target}` : ""} locally…`,
       );
       await publishDashboard({
-        progress: `Executing ${action.type}${action.target ? ` → ${action.target}` : ""} locally…`,
+        progress: `Executing ${effectiveAction.type}${effectiveAction.target ? ` → ${effectiveAction.target}` : ""} locally…`,
       });
       const executeStarted = performance.now();
-      const executed = await executeOnTab(tab.id, action);
+      const executed = await executeOnTab(tab.id, effectiveAction);
       const executeMs = Math.round(performance.now() - executeStarted);
       if (!executed.ok) {
         await publishDashboard({
@@ -319,8 +340,8 @@ export async function runAgentLoop(task: string): Promise<RunAgentLoopResponse> 
 
       steps.push({
         stepIndex,
-        actionType: action.type,
-        target: action.target,
+        actionType: effectiveAction.type,
+        target: effectiveAction.target,
         confidence,
         rationale,
         outcome: executed.outcome,

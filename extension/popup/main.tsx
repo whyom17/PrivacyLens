@@ -5,7 +5,7 @@ import "./popup.css";
 
 const root = document.getElementById("root");
 if (!root) {
-  throw new Error("PrivacyLens popup root missing");
+  throw new Error("SecureLens popup root missing");
 }
 
 createRoot(root).render(

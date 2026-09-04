@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Flight Booking — ISRO Travel Services</title>
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <div class="tricolor" aria-hidden="true"></div>
+    <p class="gov-bar">Government of India · Department of Space · Indian Space Research Organisation</p>
+    <header class="bar">
+      <div class="brand">
+        <span class="mark" aria-hidden="true"></span>
+        <div>
+          <p class="org">ISRO · Official Travel Portal</p>
+          <h1>Official Flight Booking</h1>
+        </div>
+      </div>
+      <div class="session">
+        <p class="session-name">A. Demo User</p>
+        <p class="session-meta">Emp ID ISRO-DEMO-0001 · Active Booking Session</p>
+      </div>
+    </header>
+    <nav class="nav">
+      <a href="./index.html">Home</a>
+      <a href="./reimbursement.html">Travel reimbursement</a>
+      <a href="./flight-booking.html" aria-current="page">Flight Booking</a>
+    </nav>
+    <main class="page page-wide">
+      <p class="banner">Demo flight portal for SecureLens agent verification. All bookings are simulated.</p>
+      <p class="crumb">Home · Travel · Flight Booking</p>
+      <div class="title-row">
+        <div>
+          <h2>Search & Book Official Flight</h2>
+          <p class="lede">Delhi (DEL) ➔ Bengaluru (BLR) · Sector ISRO-2026-DEL-BLR</p>
+        </div>
+        <p class="stamp">OFFICIAL TRAVEL</p>
+      </div>
+      <form id="flight-booking-form" action="./success.html" method="get">
+        <fieldset>
+          <legend>Flight Selection</legend>
+          <div class="grid-2">
+            <div>
+              <label for="origin-city">Origin City</label>
+              <input id="origin-city" name="origin" data-pl-id="origin-city" value="Delhi (DEL)" readonly />
+            </div>
+            <div>
+              <label for="destination-city">Destination City</label>
+              <input id="destination-city" name="destination" data-pl-id="destination-city" value="Bengaluru (BLR)" readonly />
+            </div>
+          </div>
+          <div class="grid-2">
+            <div>
+              <label for="travel-date">Travel Date</label>
+              <input id="travel-date" name="travel_date" type="date" data-pl-id="travel-date" value="2026-10-12" />
+            </div>
+            <div>
+              <label for="flight-class">Travel Class</label>
+              <select id="flight-class" name="flight_class" data-pl-id="flight-class">
+                <option value="economy" selected>Economy (Official)</option>
+                <option value="business">Business Class</option>
+              </select>
+            </div>
+          </div>
+        </fieldset>
+        <fieldset>
+          <legend>Passenger Particulars (PII Sensitive)</legend>
+          <div class="id-row">
+            <img
+              id="passenger-photo"
+              data-pl-id="passenger-photo"
+              src="./employee-photo.jpg"
+              alt="Passenger photo ID"
+              width="96"
+              height="120"
+            />
+            <div class="stack">
+              <label for="passenger-name">Passenger Full Name</label>
+              <input id="passenger-name" name="name" data-pl-id="passenger-name" value="A. Demo User" autocomplete="name" />
+              <label for="passport-number">Passport / Govt ID Number</label>
+              <input id="passport-number" name="passport" data-pl-id="passport-number" value="Z9876543" />
+            </div>
+          </div>
+          <div class="grid-2">
+            <div>
+              <label for="passenger-email">Contact Email</label>
+              <input
+                id="passenger-email"
+                name="email"
+                type="email"
+                data-pl-id="passenger-email"
+                value="demo.employee@isro.example"
+                autocomplete="email"
+              />
+            </div>
+            <div>
+              <label for="passenger-phone">Contact Phone</label>
+              <input
+                id="passenger-phone"
+                name="phone"
+                type="tel"
+                data-pl-id="passenger-phone"
+                value="+91 98765 43210"
+                autocomplete="tel"
+              />
+            </div>
+          </div>
+        </fieldset>
+        <fieldset>
+          <legend>Payment Authorization</legend>
+          <label for="payment-method">Payment Mode</label>
+          <select id="payment-method" name="payment_method" data-pl-id="payment-method">
+            <option value="government_warrant" selected>Government Travel Warrant</option>
+            <option value="corporate_card">Corporate Credit Card</option>
+          </select>
+          <label for="portal-password">Confirm Password</label>
+          <input
+            id="portal-password"
+            name="password"
+            type="password"
+            data-pl-id="portal-password"
+            value="demo-flight-password"
+            autocomplete="current-password"
+          />
+        </fieldset>
+        <button type="submit" id="confirm-flight-booking" data-pl-id="confirm-flight-booking">Confirm Flight Booking</button>
+      </form>
+    </main>
+    <footer class="site-foot">
+      Restricted (demo) · ISRO Official Travel Portal · SecureLens Verification
+    </footer>
+    <script>
+      (function () {
+        var form = document.getElementById("flight-booking-form");
+        if (form) {
+          form.addEventListener("submit", function (event) {
+            event.preventDefault();
+            window.location.href = "./success.html";
+          });
+        }
+      })();
+    </script>
+  </body>
+</html>

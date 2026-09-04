@@ -12,21 +12,26 @@ import { scanDomForPii } from "./scanDom";
 import { ensurePlIds, executeAction } from "./execute";
 import { promptHighRiskConfirm } from "./pageOverlay";
 
-type ContentWindow = Window & { __privacylensContentBound?: boolean };
+type ContentWindow = Window & { __securelensContentBound?: boolean };
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null;
 }
 
-export function onExecute(): void {
+export function registerContentScriptBindings(): void {
   const view = window as ContentWindow;
-  if (view.__privacylensContentBound) {
+  if (view.__securelensContentBound) {
     return;
   }
-  view.__privacylensContentBound = true;
+  view.__securelensContentBound = true;
+
+  try {
+    document.documentElement.dataset.securelens = "ready";
+  } catch {
+    // Ignore DOM restriction errors
+  }
 
   if (isDemoCaptureUrl(window.location.href)) {
-    document.documentElement.dataset.privacylens = "ready";
     ensurePlIds();
   }
 
@@ -104,4 +109,4 @@ export function onExecute(): void {
   });
 }
 
-onExecute();
+registerContentScriptBindings();

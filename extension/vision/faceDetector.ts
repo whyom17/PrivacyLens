@@ -50,7 +50,7 @@ async function loadFaceDetector(): Promise<{
         return { detector, backend: "webgpu" as const, modelBytes };
       } catch (gpuError) {
         console.warn(
-          "PrivacyLens: GPU face detector failed; falling back to WASM/CPU.",
+          "SecureLens: GPU face detector failed; falling back to WASM/CPU.",
           gpuError,
         );
         const detector = await createDetector("CPU");

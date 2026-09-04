@@ -11,7 +11,7 @@ def test_health_ok() -> None:
     assert response.status_code == 200
     body = response.json()
     assert body["status"] == "ok"
-    assert body["service"] == "privacylens"
+    assert body["service"] == "securelens"
 
 
 def test_sanitized_context_rejects_unknown_fields() -> None:

@@ -142,6 +142,62 @@ class OpenAICompatVlm:
         return text
 
 
+class AnthropicVlm:
+    def __init__(self, settings: Settings, http: httpx.AsyncClient) -> None:
+        self._settings = settings
+        self._http = http
+
+    async def complete(
+        self,
+        *,
+        prompt: str,
+        image_mime: str,
+        image_base64: str,
+    ) -> str:
+        url = "https://api.anthropic.com/v1/messages"
+        payload = {
+            "model": self._settings.vlm_model or "claude-3-5-sonnet-20240620",
+            "max_tokens": 1024,
+            "messages": [
+                {
+                    "role": "user",
+                    "content": [
+                        {
+                            "type": "image",
+                            "source": {
+                                "type": "base64",
+                                "media_type": image_mime,
+                                "data": image_base64,
+                            },
+                        },
+                        {"type": "text", "text": prompt},
+                    ],
+                }
+            ],
+        }
+        headers = {
+            "x-api-key": self._settings.vlm_api_key,
+            "anthropic-version": "2023-06-01",
+            "content-type": "application/json",
+        }
+        try:
+            response = await self._http.post(url, headers=headers, json=payload)
+        except httpx.TimeoutException as exc:
+            raise VlmError("VLM request timed out") from exc
+        except httpx.HTTPError as exc:
+            raise VlmError("VLM request failed") from exc
+        if response.status_code >= 400:
+            raise VlmError(_provider_http_error(response))
+        body = response.json()
+        try:
+            text = body["content"][0]["text"]
+        except (KeyError, IndexError, TypeError) as exc:
+            raise VlmError("VLM provider response was missing text") from exc
+        if not isinstance(text, str) or not text.strip():
+            raise VlmError("VLM provider returned empty text")
+        return text
+
+
 def _provider_http_error(response: httpx.Response) -> str:
     hint = ""
     try:
@@ -158,36 +214,25 @@ def _provider_http_error(response: httpx.Response) -> str:
     return f"VLM provider returned HTTP {response.status_code}"
 
 
-# Phase 10: interface swap-readiness check (D4 — "Interface must be
-# swappable to open-weights later"). `server/agent/step.py` and
-# `server/api/main.py` only ever depend on the `VlmClient` Protocol above and
-# this factory; neither imports `GeminiVlm`/`OpenAICompatVlm` directly, so a
-# new provider can be added here without touching agent/api code.
-#
-# `OpenAICompatVlm` already covers the common open-weights path: most local
-# serving stacks (vLLM, llama.cpp's `server`, text-generation-webui, Ollama's
-# `/v1` compat endpoint) expose an OpenAI-compatible `chat/completions` route
-# with vision `image_url` support. Pointing `VLM_PROVIDER=openai` and
-# `VLM_BASE_URL` at one of those (e.g. `http://127.0.0.1:11434/v1` for
-# Ollama) is the swap — no code change, only `.env`. This repo does not
-# bundle or download an open-weights model; that remains a deliberately
-# deferred integration (see CURSOR_WORKFLOW.md Phase 10), this is interface
-# readiness only.
 _KNOWN_PROVIDERS = {
     "gemini": "gemini",
+    "google": "gemini",
     "openai": "openai",
     "openai_compat": "openai",
-    # Common self-hosted / open-weights aliases that all speak the same
-    # OpenAI-compatible chat-completions shape as OpenAICompatVlm expects.
+    "anthropic": "anthropic",
+    "claude": "anthropic",
     "ollama": "openai",
     "vllm": "openai",
     "local": "openai",
+    "lmstudio": "openai",
+    "deepseek": "openai",
+    "custom": "openai",
 }
 
 
 def build_vlm_client(settings: Settings, http: httpx.AsyncClient) -> VlmClient:
     provider_raw = settings.vlm_provider.strip().lower()
-    if not settings.vlm_api_key.strip():
+    if not settings.vlm_api_key.strip() and provider_raw not in ("local", "ollama", "lmstudio", "vllm"):
         raise VlmConfigError("VLM_API_KEY is not set")
     provider = _KNOWN_PROVIDERS.get(provider_raw)
     if provider is None:
@@ -197,4 +242,6 @@ def build_vlm_client(settings: Settings, http: httpx.AsyncClient) -> VlmClient:
         )
     if provider == "openai":
         return OpenAICompatVlm(settings, http)
+    elif provider == "anthropic":
+        return AnthropicVlm(settings, http)
     return GeminiVlm(settings, http)

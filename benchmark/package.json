@@ -1,10 +1,15 @@
 {
-  "name": "privacylens-benchmark",
+  "name": "securelens-benchmark",
   "private": true,
   "version": "0.0.1",
   "type": "module",
   "scripts": {
-    "eval": "node evaluation/run.mjs"
+    "eval": "node evaluation/run.mjs",
+    "eval:pii": "node evaluation/pii_benchmark.mjs",
+    "resource-eval": "node evaluation/resource_eval.mjs",
+    "eval:visual": "node evaluation/visual_context_eval.mjs",
+    "eval:redaction": "node evaluation/redaction_precision_eval.mjs",
+    "eval:latency": "node evaluation/latency_eval.mjs"
   },
   "devDependencies": {
     "playwright": "^1.55.0"

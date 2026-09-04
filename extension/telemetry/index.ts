@@ -5,7 +5,9 @@ export interface StepTimings {
   visionMs?: number;
   piiMs?: number;
   redactionMs?: number;
+  serializationMs?: number;
   networkMs?: number;
+  validationMs?: number;
   executeMs?: number;
   totalMs?: number;
 }
@@ -31,19 +33,28 @@ export function logLocalTelemetry(input: {
   modelBytes: number;
   detectionCounts: Record<string, number>;
   redactionCount: number;
+  payloadBytes?: number;
+  heapBytes?: number;
+  cacheHit?: boolean;
 }): void {
   const line = {
-    event: "privacylens_sanitize",
+    event: "securelens_sanitize",
     captureMs: input.timings.captureMs,
     visionMs: input.timings.visionMs,
     piiMs: input.timings.piiMs,
     redactionMs: input.timings.redactionMs,
+    serializationMs: input.timings.serializationMs,
     totalMs: input.timings.totalMs,
     visionBackend: input.visionBackend,
     modelBytes: input.modelBytes,
     modelSize: formatModelSize(input.modelBytes),
     detectionCounts: input.detectionCounts,
     redactionCount: input.redactionCount,
+    payloadBytes: input.payloadBytes,
+    payloadSize: input.payloadBytes ? formatModelSize(input.payloadBytes) : undefined,
+    heapBytes: input.heapBytes,
+    heapSize: input.heapBytes ? formatModelSize(input.heapBytes) : undefined,
+    cacheHit: input.cacheHit ?? false,
   };
-  console.info("[PrivacyLens telemetry]", line);
+  console.info("[SecureLens telemetry]", line);
 }

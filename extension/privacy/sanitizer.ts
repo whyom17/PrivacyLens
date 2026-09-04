@@ -18,6 +18,9 @@ import type {
   SanitizeTimings,
   VisionFaceResult,
 } from "../vision/types";
+import { tokenManager } from "./tokenManager";
+import { auditLogger } from "./auditLogger";
+import { pipelineCache } from "./cache";
 
 /**
  * Raw capture pass-through remains forbidden.
@@ -33,10 +36,16 @@ function emptyCounts(): Record<RedactionCategory, number> {
   return {
     face: 0,
     password: 0,
+    secret: 0,
     email: 0,
     phone: 0,
     id: 0,
     name: 0,
+    address: 0,
+    payment_data: 0,
+    government_id: 0,
+    credential: 0,
+    authentication_token: 0,
     other_pii: 0,
   };
 }
@@ -140,24 +149,28 @@ export async function buildSanitizedContext(
     throw new Error("Captured frame has invalid dimensions.");
   }
 
-  // Vision (offscreen) and DOM/regex PII scan (content script) already ran
-  // concurrently in the caller — see captureTab.ts. `visionMs` is the vision
-  // backend's own inference time; `input.dom.scanMs` (folded into piiMs
-  // below) is the content script's scan time. Because they overlapped in
-  // wall-clock time, total pipeline time reflects max(vision, PII), not
-  // their sum.
   const vision = input.vision;
   const visionMs = vision.inferenceMs;
   const piiMs = Math.round(input.dom.scanMs ?? 0);
 
-  const fused = protectSubmitControl(
-    fuseDetections(
-      [...vision.detections, ...input.dom.detections],
-      width,
-      height,
-    ),
-    input.dom.submitBBox,
-  );
+  // Check pipeline cache for duplicate captures on unchanged page state
+  let fused: DetectionRegion[];
+  let cacheHit = false;
+  const cached = pipelineCache.get(input.dom);
+  if (cached) {
+    fused = cached.fusedDetections;
+    cacheHit = true;
+  } else {
+    fused = protectSubmitControl(
+      fuseDetections(
+        [...vision.detections, ...input.dom.detections],
+        width,
+        height,
+      ),
+      input.dom.submitBBox,
+    );
+    pipelineCache.set(input.dom, fused);
+  }
 
   const redactionStarted = performance.now();
   const source = document.createElement("canvas");
@@ -191,6 +204,29 @@ export async function buildSanitizedContext(
 
   const redactions = toRedactionRegions(fused);
   const elements = stripSecretLabels(input.dom.elements);
+
+  // Generate or collect scoped tokens for detected sensitive fields
+  const sessionId = input.dom.pageUrl; // Fallback session id if not provided
+  let origin = "http://localhost";
+  try {
+    origin = new URL(input.dom.pageUrl).origin;
+  } catch {
+    /* fallback */
+  }
+
+  for (const redaction of redactions) {
+    tokenManager.createToken({
+      category: redaction.category,
+      sessionId,
+      tabId: 1,
+      origin,
+      fieldId: redaction.id,
+    });
+  }
+
+  const tokens = tokenManager.getTokensForContext(sessionId, 1, origin);
+
+  const serializeStarted = performance.now();
   const payload: SanitizedContextPayload = {
     image: {
       mime_type: redacted.mimeType,
@@ -198,21 +234,35 @@ export async function buildSanitizedContext(
     },
     elements,
     redactions,
+    tokens,
     page_url: input.dom.pageUrl,
     viewport: { width, height },
   };
 
+  const payloadJson = JSON.stringify(payload);
+  const payloadBytes = new TextEncoder().encode(payloadJson).length;
+  const serializationMs = Math.round(performance.now() - serializeStarted);
+
+  auditLogger.log(
+    "redact",
+    "success",
+    `Sanitized view built: ${redactions.length} redactions, ${tokens.length} active scoped tokens (cacheHit=${cacheHit}, payloadBytes=${payloadBytes})`,
+    { origin, sessionId },
+  );
+
   const context = SanitizedContext.fromPayload(payload);
-  // Phase 8: vision and DOM/regex PII scanning ran concurrently (see
-  // captureTab.ts), so wall-clock total uses max(vision, PII), not their sum.
   const timings: SanitizeTimings = {
     captureMs: input.captureMs,
     visionMs,
     piiMs: Math.max(0, piiMs),
     redactionMs,
+    serializationMs,
     totalMs:
-      input.captureMs + Math.max(visionMs, Math.max(0, piiMs)) + redactionMs,
+      input.captureMs + Math.max(visionMs, Math.max(0, piiMs)) + redactionMs + serializationMs,
   };
+
+  const memory = (performance as unknown as { memory?: { usedJSHeapSize?: number } }).memory;
+  const heapBytes = memory?.usedJSHeapSize;
 
   return {
     context,
@@ -228,6 +278,9 @@ export async function buildSanitizedContext(
       timings,
       visionBackend: vision.backend,
       modelBytes: vision.modelBytes,
+      cacheHit,
+      payloadBytes,
+      heapBytes,
     },
   };
 }

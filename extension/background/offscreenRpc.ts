@@ -33,7 +33,7 @@ export async function callOffscreen<T>(
       const timer = setTimeout(() => {
         reject(
           new Error(
-            `Offscreen document did not reply within ${timeoutMs}ms. Reload PrivacyLens on chrome://extensions.`,
+            `Offscreen document did not reply within ${timeoutMs}ms. Reload SecureLens on chrome://extensions.`,
           ),
         );
       }, timeoutMs);
@@ -101,7 +101,7 @@ export async function ensureOffscreenDocument(): Promise<void> {
     await sleep(50);
   }
   throw new Error(
-    "Offscreen sanitizer did not become ready. Reload PrivacyLens on chrome://extensions, then try again.",
+    "Offscreen sanitizer did not become ready. Reload SecureLens on chrome://extensions, then try again.",
   );
 }
 

@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Benchmark 05 — PII Quality & Checksums</title>
+    <style>
+      body { font: 15px/1.5 system-ui, sans-serif; background: #0f172a; margin: 0; padding: 32px; color: #f8fafc; }
+      main { max-width: 680px; margin: 0 auto; background: #1e293b; border: 1px solid #334155; border-radius: 12px; padding: 28px 32px; }
+      h1 { font-size: 20px; margin: 0 0 4px; color: #38bdf8; }
+      p.sub { color: #94a3b8; margin: 0 0 20px; font-size: 13px; }
+      .card { background: #0f172a; border: 1px solid #334155; border-radius: 8px; padding: 16px; margin-bottom: 16px; }
+      .label { font-size: 12px; text-transform: uppercase; letter-spacing: 0.05em; color: #64748b; margin-bottom: 4px; }
+      .val { font-size: 15px; font-family: monospace; color: #f1f5f9; }
+      .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+      .actions { display: flex; justify-content: flex-end; margin-top: 20px; }
+      button { padding: 10px 20px; border-radius: 8px; border: 0; background: #0284c7; color: #fff; font-weight: 600; cursor: pointer; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Security Clearance & Billing Verification</h1>
+      <p class="sub">Benchmark fixture — PII Quality, checksum validation & secret detection.</p>
+      
+      <div class="card">
+        <div class="label">Officer Details</div>
+        <div class="val" id="text-officer-name">Officer Name: Vikram Sarabhai</div>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <div class="label">Aadhaar (Verhoeff Validated)</div>
+          <div class="val" id="text-aadhaar">9999 0000 0015</div>
+        </div>
+        <div class="card">
+          <div class="label">PAN Number</div>
+          <div class="val" id="text-pan">ABCDE1234F</div>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <div class="label">Corporate Card (Luhn Validated)</div>
+          <div class="val" id="text-credit-card">4532 0151 1283 0366</div>
+        </div>
+        <div class="card">
+          <div class="label">API Authorization Key</div>
+          <div class="val" id="text-secret-key">sk-proj-abc123def456ghi789jkl012mno345</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="label">Non-Sensitive Reference Metadata</div>
+        <div class="val" id="text-order-ref">Reference Order: ORD-2026-99482 | Category: Research | Amount: ₹45,000</div>
+      </div>
+
+      <div class="actions">
+        <button type="button" id="confirm-payment">Authorize Disbursement</button>
+      </div>
+    </main>
+  </body>
+</html>

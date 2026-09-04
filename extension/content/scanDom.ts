@@ -54,6 +54,15 @@ function roleForElement(el: Element): UiElementRole {
 }
 
 function safeLabel(el: Element): string {
+  const tag = el.tagName.toLowerCase();
+  if (/^h[1-6]$/.test(tag) || tag === "label") {
+    const raw = el.textContent?.trim() || tag;
+    const text = raw.slice(0, 80);
+    if (/password|secret|token/i.test(text)) {
+      return "password field";
+    }
+    return text.replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi, "[redacted]");
+  }
   if (el instanceof HTMLSelectElement) {
     const options = [...el.options]
       .map((opt) => opt.textContent?.trim() || "")
@@ -145,18 +154,84 @@ export function scanDomForPii(): DomScanResult {
   const dpr = window.devicePixelRatio || 1;
   const detections: DetectionRegion[] = [];
   const elements: UiElement[] = [];
-  let submitBBox: BBox | null = null;
+  const elementCounter = { count: 0 };
 
-  const interactive = document.querySelectorAll(
-    "input, textarea, select, button, a[href], [data-pl-id]",
+  const submitBBox = collectFromRoot(
+    document.body,
+    dpr,
+    detections,
+    elements,
+    elementCounter,
   );
 
-  interactive.forEach((node, index) => {
+  return {
+    pageUrl: location.href,
+    viewportCss: { width: window.innerWidth, height: window.innerHeight },
+    devicePixelRatio: dpr,
+    detections,
+    elements,
+    submitBBox,
+    scanMs: Math.round(performance.now() - scanStarted),
+  };
+}
+
+function collectFromRoot(
+  root: ParentNode,
+  dpr: number,
+  detections: DetectionRegion[],
+  elements: UiElement[],
+  elementCounter: { count: number },
+  iframeOffset: { x: number; y: number } = { x: 0, y: 0 },
+): BBox | null {
+  let submitBBox: BBox | null = null;
+
+  const selector =
+    "input, textarea, select, button, a[href], [data-pl-id], h1, h2, h3, h4, h5, h6, label, iframe";
+  const nodes = root.querySelectorAll(selector);
+
+  nodes.forEach((node) => {
     const el = node as HTMLElement;
-    const rect = el.getBoundingClientRect();
-    if (rect.width < 2 || rect.height < 2) {
+
+    if (el instanceof HTMLIFrameElement) {
+      try {
+        const frameDoc = el.contentDocument;
+        if (frameDoc && frameDoc.body) {
+          const frameRect = el.getBoundingClientRect();
+          const frameSubmit = collectFromRoot(
+            frameDoc.body,
+            dpr,
+            detections,
+            elements,
+            elementCounter,
+            {
+              x: iframeOffset.x + frameRect.left,
+              y: iframeOffset.y + frameRect.top,
+            },
+          );
+          if (frameSubmit) submitBBox = frameSubmit;
+        }
+      } catch {
+        /* Cross-origin iframe skipped safely */
+      }
       return;
     }
+
+    const rawRect = el.getBoundingClientRect();
+    if (rawRect.width < 2 || rawRect.height < 2) {
+      return;
+    }
+
+    const rect = {
+      x: rawRect.x + iframeOffset.x,
+      y: rawRect.y + iframeOffset.y,
+      top: rawRect.top + iframeOffset.y,
+      bottom: rawRect.bottom + iframeOffset.y,
+      left: rawRect.left + iframeOffset.x,
+      right: rawRect.right + iframeOffset.x,
+      width: rawRect.width,
+      height: rawRect.height,
+    };
+
     if (
       rect.bottom < 0 ||
       rect.right < 0 ||
@@ -166,10 +241,9 @@ export function scanDomForPii(): DomScanResult {
       return;
     }
 
-    const bbox = scaleCssRectToCapture(rect, dpr);
-    const plId = el.getAttribute("data-pl-id") || el.id || `el-${index}`;
-
-
+    const bbox = scaleCssRectToCapture(rect as DOMRect, dpr);
+    const plId =
+      el.getAttribute("data-pl-id") || el.id || `el-${elementCounter.count++}`;
 
     if (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement) {
       const fromType = categoryFromInput(el);
@@ -194,7 +268,9 @@ export function scanDomForPii(): DomScanResult {
     }
 
     if (
-      el.matches("input, textarea, select, button, a[href], [data-pl-id]")
+      el.matches(
+        "input, textarea, select, button, a[href], [data-pl-id], h1, h2, h3, h4, h5, h6, label",
+      )
     ) {
       elements.push({
         id: plId,
@@ -203,12 +279,21 @@ export function scanDomForPii(): DomScanResult {
         bbox,
       });
     }
+
+    if (el.shadowRoot) {
+      const shadowSubmit = collectFromRoot(
+        el.shadowRoot,
+        dpr,
+        detections,
+        elements,
+        elementCounter,
+        iframeOffset,
+      );
+      if (shadowSubmit) submitBBox = shadowSubmit;
+    }
   });
 
-  const walker = document.createTreeWalker(
-    document.body,
-    NodeFilter.SHOW_TEXT,
-  );
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
   let textNode = walker.nextNode();
   while (textNode) {
     const parent = textNode.parentElement;
@@ -220,28 +305,52 @@ export function scanDomForPii(): DomScanResult {
     ) {
       const category = classifyTextPii(raw);
       if (category) {
-        const rect = parent.getBoundingClientRect();
-        if (rect.width >= 2 && rect.height >= 2) {
-          pushDetection(
-            detections,
-            category,
-            scaleCssRectToCapture(rect, dpr),
-            "regex",
-            0.7,
-          );
+        let bbox: BBox | null = null;
+        try {
+          const range = document.createRange();
+          range.selectNodeContents(textNode);
+          const rangeRect = range.getBoundingClientRect();
+          if (rangeRect.width >= 2 && rangeRect.height >= 2) {
+            const adjustedRect = {
+              x: rangeRect.x + iframeOffset.x,
+              y: rangeRect.y + iframeOffset.y,
+              top: rangeRect.top + iframeOffset.y,
+              bottom: rangeRect.bottom + iframeOffset.y,
+              left: rangeRect.left + iframeOffset.x,
+              right: rangeRect.right + iframeOffset.x,
+              width: rangeRect.width,
+              height: rangeRect.height,
+            };
+            bbox = scaleCssRectToCapture(adjustedRect as DOMRect, dpr);
+          }
+        } catch {
+          /* fallback */
+        }
+
+        if (!bbox) {
+          const rect = parent.getBoundingClientRect();
+          if (rect.width >= 2 && rect.height >= 2) {
+            const adjustedRect = {
+              x: rect.x + iframeOffset.x,
+              y: rect.y + iframeOffset.y,
+              top: rect.top + iframeOffset.y,
+              bottom: rect.bottom + iframeOffset.y,
+              left: rect.left + iframeOffset.x,
+              right: rect.right + iframeOffset.x,
+              width: rect.width,
+              height: rect.height,
+            };
+            bbox = scaleCssRectToCapture(adjustedRect as DOMRect, dpr);
+          }
+        }
+
+        if (bbox) {
+          pushDetection(detections, category, bbox, "regex", 0.7);
         }
       }
     }
     textNode = walker.nextNode();
   }
 
-  return {
-    pageUrl: location.href,
-    viewportCss: { width: window.innerWidth, height: window.innerHeight },
-    devicePixelRatio: dpr,
-    detections,
-    elements,
-    submitBBox,
-    scanMs: Math.round(performance.now() - scanStarted),
-  };
+  return submitBBox;
 }

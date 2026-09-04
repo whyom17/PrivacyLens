@@ -214,7 +214,7 @@ function buildReport(results) {
 function renderMarkdown(report) {
   const { summary, results } = report;
   const lines = [];
-  lines.push("# PrivacyLens benchmark report");
+  lines.push("# SecureLens benchmark report");
   lines.push("");
   lines.push(
     `Generated ${summary.generatedAt} from a live run of the built extension (\`extension/dist\`) against ${summary.pages} labeled synthetic pages in \`benchmark/datasets/\`. Numbers below are what the extension actually returned for this run — not fixed/hardcoded.`,

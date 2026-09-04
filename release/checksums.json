@@ -1,0 +1,8 @@
+{
+  "manifest_json": "a133a4596a83b3101faae5b4636a89cf80e41a31d929a38d0eee4f650696a7b3",
+  "pii_benchmark_report": "deff3fdc781fa88236de537559bc78338c94f77f5aaafcfd528547515856d716",
+  "visual_accuracy_report": "N/A",
+  "redaction_precision_report": "d19eb4a73c52fb564c3bc8a91f0630d81dababbff402ef6607e0a7bcb49b6987",
+  "resource_optimization_report": "b1dd0bac216c6dbea45a4cadcc3204dd97626e5fe5ebcaf1c04302e2130089a1",
+  "latency_benchmark_report": "25a117325c7c67fcd9c4b01e6d96e6b476895e58bfb538a1f3cf4d1db9a0a011"
+}

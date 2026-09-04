@@ -44,6 +44,7 @@ export interface SanitizeTimings {
   visionMs: number;
   piiMs: number;
   redactionMs: number;
+  serializationMs?: number;
   totalMs: number;
 }
 
@@ -59,4 +60,7 @@ export interface SanitizeResultPayload {
   timings: SanitizeTimings;
   visionBackend: "webgpu" | "wasm";
   modelBytes: number;
+  cacheHit: boolean;
+  payloadBytes: number;
+  heapBytes?: number;
 }

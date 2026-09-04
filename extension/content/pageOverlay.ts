@@ -77,7 +77,7 @@ export function promptHighRiskConfirm(): Promise<boolean> {
     wrap.className = "wrap";
     wrap.innerHTML = `
       <p class="title">Confirm high-risk action</p>
-      <p class="body">Submit this reimbursement claim? PrivacyLens will click locally. The server never receives the password or other secrets.</p>
+      <p class="body">Submit this reimbursement claim? SecureLens will click locally. The server never receives the password or other secrets.</p>
       <div class="row">
         <button type="button" class="cancel">Cancel</button>
         <button type="button" class="ok">Confirm Submit</button>

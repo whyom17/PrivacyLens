@@ -15,7 +15,7 @@ export async function readDashboard(): Promise<DashboardSnapshot> {
   } catch (caught) {
     const message =
       caught instanceof Error ? caught.message : "Could not read dashboard state.";
-    console.warn("[PrivacyLens dashboard]", message);
+    console.warn("[SecureLens dashboard]", message);
     return defaultDashboard();
   }
 }
@@ -34,7 +34,7 @@ export async function publishDashboard(
   } catch (caught) {
     const message =
       caught instanceof Error ? caught.message : "Could not write dashboard state.";
-    console.warn("[PrivacyLens dashboard]", message);
+    console.warn("[SecureLens dashboard]", message);
   }
 }
 

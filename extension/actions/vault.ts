@@ -45,11 +45,11 @@ export type DemoVault = {
   category: string;
 };
 
-export const DEMO_VAULT_STORAGE_KEY = "privacylens.demoVault";
-const VAULT_KEY_MATERIAL_STORAGE_KEY = "privacylens.vaultKeyMaterial";
-const VAULT_SALT_STORAGE_KEY = "privacylens.vaultSalt";
-const VAULT_SESSION_KEY_STORAGE_KEY = "privacylens.vaultSessionKeyB64";
-const VAULT_PASSPHRASE_MODE_STORAGE_KEY = "privacylens.vaultPassphraseMode";
+export const DEMO_VAULT_STORAGE_KEY = "securelens.demoVault";
+const VAULT_KEY_MATERIAL_STORAGE_KEY = "securelens.vaultKeyMaterial";
+const VAULT_SALT_STORAGE_KEY = "securelens.vaultSalt";
+const VAULT_SESSION_KEY_STORAGE_KEY = "securelens.vaultSessionKeyB64";
+const VAULT_PASSPHRASE_MODE_STORAGE_KEY = "securelens.vaultPassphraseMode";
 
 const PBKDF2_ITERATIONS = 150_000;
 const AES_KEY_LENGTH_BITS = 256;
@@ -187,10 +187,58 @@ async function deriveKeyFromPassphrase(
   );
 }
 
+async function safeSessionGet(key: string): Promise<Record<string, unknown>> {
+  try {
+    if (typeof chrome !== "undefined" && chrome.storage?.session) {
+      return await chrome.storage.session.get(key);
+    }
+  } catch {
+    // Restricted storage context (e.g. content script without session access level)
+  }
+  return {};
+}
+
+async function safeSessionSet(items: Record<string, unknown>): Promise<void> {
+  try {
+    if (typeof chrome !== "undefined" && chrome.storage?.session) {
+      await chrome.storage.session.set(items);
+      return;
+    }
+  } catch {
+    // Ignore restricted context
+  }
+  try {
+    if (typeof chrome !== "undefined" && chrome.storage?.local) {
+      await chrome.storage.local.set(items);
+    }
+  } catch {
+    // Ignore
+  }
+}
+
+async function safeLocalGet(key: string): Promise<Record<string, unknown>> {
+  try {
+    if (typeof chrome !== "undefined" && chrome.storage?.local) {
+      return await chrome.storage.local.get(key);
+    }
+  } catch {
+    // Restricted storage context
+  }
+  return {};
+}
+
+async function safeLocalSet(items: Record<string, unknown>): Promise<void> {
+  try {
+    if (typeof chrome !== "undefined" && chrome.storage?.local) {
+      await chrome.storage.local.set(items);
+    }
+  } catch {
+    // Ignore
+  }
+}
+
 async function isPassphraseMode(): Promise<boolean> {
-  const stored = await chrome.storage.local.get(
-    VAULT_PASSPHRASE_MODE_STORAGE_KEY,
-  );
+  const stored = await safeLocalGet(VAULT_PASSPHRASE_MODE_STORAGE_KEY);
   return stored[VAULT_PASSPHRASE_MODE_STORAGE_KEY] === true;
 }
 
@@ -202,9 +250,7 @@ async function isPassphraseMode(): Promise<boolean> {
  * not (caller must prompt to unlock).
  */
 async function resolveActiveKey(): Promise<CryptoKey | null> {
-  const sessionStored = await chrome.storage.session.get(
-    VAULT_SESSION_KEY_STORAGE_KEY,
-  );
+  const sessionStored = await safeSessionGet(VAULT_SESSION_KEY_STORAGE_KEY);
   const cachedB64 = sessionStored[VAULT_SESSION_KEY_STORAGE_KEY];
   if (typeof cachedB64 === "string" && cachedB64.length > 0) {
     return importAesKey(cachedB64);
@@ -217,19 +263,17 @@ async function resolveActiveKey(): Promise<CryptoKey | null> {
   }
 
   // Default mode: fetch-or-create the random per-install key.
-  const localStored = await chrome.storage.local.get(
-    VAULT_KEY_MATERIAL_STORAGE_KEY,
-  );
+  const localStored = await safeLocalGet(VAULT_KEY_MATERIAL_STORAGE_KEY);
   let keyB64 = localStored[VAULT_KEY_MATERIAL_STORAGE_KEY] as
     | string
     | undefined;
   if (typeof keyB64 !== "string" || keyB64.length === 0) {
     keyB64 = await generateRandomKeyMaterialB64();
-    await chrome.storage.local.set({
+    await safeLocalSet({
       [VAULT_KEY_MATERIAL_STORAGE_KEY]: keyB64,
     });
   }
-  await chrome.storage.session.set({
+  await safeSessionSet({
     [VAULT_SESSION_KEY_STORAGE_KEY]: keyB64,
   });
   return importAesKey(keyB64);
@@ -280,11 +324,11 @@ async function writeEncryptedVault(vault: DemoVault): Promise<void> {
     );
   }
   const blob = await encryptVault(vault, key);
-  await chrome.storage.local.set({ [DEMO_VAULT_STORAGE_KEY]: blob });
+  await safeLocalSet({ [DEMO_VAULT_STORAGE_KEY]: blob });
 }
 
 export async function seedDemoVaultIfMissing(): Promise<void> {
-  const stored = await chrome.storage.local.get(DEMO_VAULT_STORAGE_KEY);
+  const stored = await safeLocalGet(DEMO_VAULT_STORAGE_KEY);
   const existing = stored[DEMO_VAULT_STORAGE_KEY];
   if (isEncryptedBlob(existing)) {
     return;
@@ -305,7 +349,7 @@ export async function seedDemoVaultIfMissing(): Promise<void> {
  * throwing, so `content/execute.ts` call sites don't need to change.
  */
 export async function readDemoVault(): Promise<DemoVault> {
-  const stored = await chrome.storage.local.get(DEMO_VAULT_STORAGE_KEY);
+  const stored = await safeLocalGet(DEMO_VAULT_STORAGE_KEY);
   const existing = stored[DEMO_VAULT_STORAGE_KEY];
 
   if (isEncryptedBlob(existing)) {
@@ -324,7 +368,7 @@ export async function readDemoVault(): Promise<DemoVault> {
   }
 
   await seedDemoVaultIfMissing();
-  const reStored = await chrome.storage.local.get(DEMO_VAULT_STORAGE_KEY);
+  const reStored = await safeLocalGet(DEMO_VAULT_STORAGE_KEY);
   const reBlob = reStored[DEMO_VAULT_STORAGE_KEY];
   if (isEncryptedBlob(reBlob)) {
     const key = await resolveActiveKey();
@@ -369,30 +413,36 @@ export async function setVaultPassphrase(passphrase: string): Promise<void> {
     new Uint8Array(await crypto.subtle.exportKey("raw", key)),
   );
 
-  await chrome.storage.session.set({
+  await safeSessionSet({
     [VAULT_SESSION_KEY_STORAGE_KEY]: keyRawB64,
   });
-  await chrome.storage.local.set({
+  await safeLocalSet({
     [VAULT_SALT_STORAGE_KEY]: bufToB64(salt),
     [VAULT_PASSPHRASE_MODE_STORAGE_KEY]: true,
   });
-  await chrome.storage.local.remove(VAULT_KEY_MATERIAL_STORAGE_KEY);
+  try {
+    if (typeof chrome !== "undefined" && chrome.storage?.local) {
+      await chrome.storage.local.remove(VAULT_KEY_MATERIAL_STORAGE_KEY);
+    }
+  } catch {
+    // Ignore
+  }
 
   const blob = await encryptVault(current, key);
-  await chrome.storage.local.set({ [DEMO_VAULT_STORAGE_KEY]: blob });
+  await safeLocalSet({ [DEMO_VAULT_STORAGE_KEY]: blob });
 }
 
 /** Re-derive the passphrase key after a browser restart and cache it for this session. */
 export async function unlockVaultWithPassphrase(
   passphrase: string,
 ): Promise<boolean> {
-  const saltStored = await chrome.storage.local.get(VAULT_SALT_STORAGE_KEY);
+  const saltStored = await safeLocalGet(VAULT_SALT_STORAGE_KEY);
   const saltB64 = saltStored[VAULT_SALT_STORAGE_KEY];
   if (typeof saltB64 !== "string") {
     return false;
   }
   const key = await deriveKeyFromPassphrase(passphrase, b64ToBuf(saltB64));
-  const blobStored = await chrome.storage.local.get(DEMO_VAULT_STORAGE_KEY);
+  const blobStored = await safeLocalGet(DEMO_VAULT_STORAGE_KEY);
   const blob = blobStored[DEMO_VAULT_STORAGE_KEY];
   if (!isEncryptedBlob(blob)) {
     return false;
@@ -404,7 +454,7 @@ export async function unlockVaultWithPassphrase(
   const keyRawB64 = bufToB64(
     new Uint8Array(await crypto.subtle.exportKey("raw", key)),
   );
-  await chrome.storage.session.set({
+  await safeSessionSet({
     [VAULT_SESSION_KEY_STORAGE_KEY]: keyRawB64,
   });
   return true;
@@ -414,8 +464,6 @@ export async function isVaultLocked(): Promise<boolean> {
   if (!(await isPassphraseMode())) {
     return false;
   }
-  const sessionStored = await chrome.storage.session.get(
-    VAULT_SESSION_KEY_STORAGE_KEY,
-  );
+  const sessionStored = await safeSessionGet(VAULT_SESSION_KEY_STORAGE_KEY);
   return typeof sessionStored[VAULT_SESSION_KEY_STORAGE_KEY] !== "string";
 }

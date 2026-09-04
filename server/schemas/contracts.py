@@ -4,8 +4,24 @@ from pydantic import BaseModel, ConfigDict, Field
 
 ActionType = Literal["click", "scroll", "type", "select", "navigate", "wait", "done"]
 ValueSource = Literal["local_vault", "user_prompt", "existing_value"]
-RedactionCategory = Literal["face", "password", "email", "phone", "id", "name", "other_pii"]
+RedactionCategory = Literal[
+    "face",
+    "password",
+    "secret",
+    "email",
+    "phone",
+    "id",
+    "name",
+    "address",
+    "payment_data",
+    "government_id",
+    "credential",
+    "authentication_token",
+    "other_pii",
+]
 RedactionMethod = Literal["blackout", "blur", "mask"]
+DetectionSource = Literal["dom", "regex", "vision", "ner", "checksum"]
+TokenScope = Literal["session", "tab", "origin"]
 UiElementRole = Literal["button", "input", "select", "link", "heading", "other"]
 ImageMimeType = Literal["image/png", "image/jpeg"]
 
@@ -28,6 +44,16 @@ class RedactionRegion(BaseModel):
     category: RedactionCategory
     bbox: BBox
     method: RedactionMethod
+    source: DetectionSource | None = None
+    confidence: float | None = Field(default=None, ge=0.0, le=1.0)
+
+
+class TokenMetadata(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    token_id: str
+    category: RedactionCategory
+    scope: TokenScope = "session"
 
 
 class UiElement(BaseModel):
@@ -58,9 +84,12 @@ class SanitizedContext(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
+    version: str | None = "2"
+    session_id: str | None = None
     image: SanitizedImage
     elements: list[UiElement]
     redactions: list[RedactionRegion]
+    tokens: list[TokenMetadata] = Field(default_factory=list)
     page_url: str
     viewport: Viewport
 
@@ -73,6 +102,7 @@ class AgentAction(BaseModel):
     value_source: ValueSource | None = None
     value_placeholder: str | None = None
     value: str | None = None
+    token_id: str | None = None
 
 
 class AgentStepRequest(BaseModel):
@@ -89,3 +119,4 @@ class AgentStepResponse(BaseModel):
     action: AgentAction
     confidence: float = Field(ge=0.0, le=1.0)
     rationale: str
+

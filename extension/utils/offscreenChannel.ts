@@ -7,7 +7,7 @@ import type {
 } from "./messages";
 
 /** SW ↔ offscreen only. Content scripts cannot see this channel. */
-export const OFFSCREEN_CHANNEL = "privacylens-offscreen-v1";
+export const OFFSCREEN_CHANNEL = "securelens-offscreen-v1";
 
 export type OffscreenRpcRequest =
   | OffscreenPingRequest
