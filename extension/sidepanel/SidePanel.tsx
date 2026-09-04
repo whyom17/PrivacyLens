@@ -1,6 +1,7 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   CAPTURE_AND_SANITIZE,
+  OFFSCREEN_WARM_MODELS,
   RUN_AGENT_LOOP,
   RUN_AGENT_STEP,
   type CaptureAndSanitizeResponse,
@@ -33,6 +34,14 @@ export function SidePanel() {
   const [busy, setBusy] = useState(false);
   const [runLabel, setRunLabel] = useState("Run agent");
   const [localError, setLocalError] = useState<string | null>(null);
+
+  // Phase 8: warm the on-device vision model as soon as the side panel
+  // opens (mirrors Popup.tsx) so a run started from here isn't a cold start.
+  useEffect(() => {
+    chrome.runtime.sendMessage({ type: OFFSCREEN_WARM_MODELS }, () => {
+      void chrome.runtime.lastError;
+    });
+  }, []);
 
   async function onSanitize(): Promise<void> {
     setBusy(true);

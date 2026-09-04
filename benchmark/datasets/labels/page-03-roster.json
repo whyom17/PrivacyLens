@@ -1,0 +1,17 @@
+{
+  "page": "pages/page-03-roster.html",
+  "description": "Table with repeated PII in the same category (recall + fusion under multiplicity).",
+  "pii": [
+    { "selector": "#photo-face-3", "category": "face" },
+    { "selector": "#roster-email-1", "category": "email" },
+    { "selector": "#roster-phone-1", "category": "phone" },
+    { "selector": "#roster-id-1", "category": "id" },
+    { "selector": "#roster-email-2", "category": "email" },
+    { "selector": "#roster-phone-2", "category": "phone" },
+    { "selector": "#roster-id-2", "category": "id" },
+    { "selector": "#roster-email-3", "category": "email" },
+    { "selector": "#roster-phone-3", "category": "phone" },
+    { "selector": "#roster-id-3", "category": "id" }
+  ],
+  "primaryAction": { "selector": "#export-roster" }
+}

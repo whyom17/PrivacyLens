@@ -1,0 +1,12 @@
+{
+  "name": "privacylens-benchmark",
+  "private": true,
+  "version": "0.0.1",
+  "type": "module",
+  "scripts": {
+    "eval": "node evaluation/run.mjs"
+  },
+  "devDependencies": {
+    "playwright": "^1.55.0"
+  }
+}

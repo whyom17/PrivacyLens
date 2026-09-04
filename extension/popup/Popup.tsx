@@ -1,6 +1,7 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   CAPTURE_AND_SANITIZE,
+  OFFSCREEN_WARM_MODELS,
   RUN_AGENT_LOOP,
   RUN_AGENT_STEP,
   type CaptureAndSanitizeResponse,
@@ -33,6 +34,17 @@ export function Popup() {
   const [busy, setBusy] = useState(false);
   const [runLabel, setRunLabel] = useState("Run agent");
   const [localError, setLocalError] = useState<string | null>(null);
+
+  // Phase 8: warm the on-device vision model as soon as the popup opens, so
+  // by the time the user presses "Run agent" the model is already loaded
+  // (or loading) instead of paying that cost on the first real capture.
+  // Fire-and-forget: failures here don't block the UI, they just mean the
+  // first real capture pays the cold-start cost and fails closed there.
+  useEffect(() => {
+    chrome.runtime.sendMessage({ type: OFFSCREEN_WARM_MODELS }, () => {
+      void chrome.runtime.lastError;
+    });
+  }, []);
 
   async function onSanitize(): Promise<void> {
     setBusy(true);

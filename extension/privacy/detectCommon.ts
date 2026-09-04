@@ -11,7 +11,16 @@ const PHONE_RE =
   /(?:\+?\d{1,3}[\s-]?)?(?:\(?\d{2,5}\)?[\s-]?)?\d{3,5}[\s-]?\d{4,6}/g;
 const EMPLOYEE_ID_RE =
   /\b(?:ISRO[-_]?|EMP[-_]?|EID[-_]?)?[A-Z]{0,4}\d{3,6}(?:[-_]\d{2,6})?\b/gi;
+// Aadhaar-shaped: 12 digits in 4-4-4 groups. Format-only check — this is
+// NOT government checksum/Verhoeff validation, just a shape match for demo
+// redaction purposes (see README "What is NOT claimed").
 const INDIAN_ID_ISH_RE = /\b\d{4}\s?\d{4}\s?\d{4}\b/g;
+// PAN-shaped: 5 letters, 4 digits, 1 letter (e.g. ABCDE1234F). Format-only —
+// does not validate the real PAN structure's entity-type/checksum rules.
+const PAN_ISH_RE = /\b[A-Z]{5}\d{4}[A-Z]\b/g;
+// IFSC-shaped: 4 letters, a literal 0, 6 alphanumerics (e.g. SBIN0001234).
+// Format-only — does not validate against a real bank/branch registry.
+const IFSC_ISH_RE = /\b[A-Z]{4}0[A-Z0-9]{6}\b/g;
 
 export function classifyTextPii(text: string): RedactionCategory | null {
   const trimmed = text.trim();
@@ -23,19 +32,31 @@ export function classifyTextPii(text: string): RedactionCategory | null {
     return "email";
   }
   EMAIL_RE.lastIndex = 0;
-  if (EMPLOYEE_ID_RE.test(trimmed) || INDIAN_ID_ISH_RE.test(trimmed)) {
-    EMPLOYEE_ID_RE.lastIndex = 0;
-    INDIAN_ID_ISH_RE.lastIndex = 0;
-    return "id";
-  }
-  EMPLOYEE_ID_RE.lastIndex = 0;
-  INDIAN_ID_ISH_RE.lastIndex = 0;
+  
   const digits = trimmed.replace(/\D/g, "");
   if (digits.length >= 10 && PHONE_RE.test(trimmed)) {
     PHONE_RE.lastIndex = 0;
     return "phone";
   }
   PHONE_RE.lastIndex = 0;
+  
+  if (
+    EMPLOYEE_ID_RE.test(trimmed) ||
+    INDIAN_ID_ISH_RE.test(trimmed) ||
+    PAN_ISH_RE.test(trimmed) ||
+    IFSC_ISH_RE.test(trimmed)
+  ) {
+    EMPLOYEE_ID_RE.lastIndex = 0;
+    INDIAN_ID_ISH_RE.lastIndex = 0;
+    PAN_ISH_RE.lastIndex = 0;
+    IFSC_ISH_RE.lastIndex = 0;
+    return "id";
+  }
+  EMPLOYEE_ID_RE.lastIndex = 0;
+  INDIAN_ID_ISH_RE.lastIndex = 0;
+  PAN_ISH_RE.lastIndex = 0;
+  IFSC_ISH_RE.lastIndex = 0;
+  
   return null;
 }
 

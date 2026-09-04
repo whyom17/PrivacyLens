@@ -37,6 +37,14 @@ def visible_nonsecret_values(elements: list[UiElement]) -> set[str]:
         if label and not looks_like_secret(label):
             allowed.add(label)
             allowed.add(label.lower())
+            
+            if el.role == "select" and ":" in label:
+                _, options = label.split(":", 1)
+                for opt in options.split(","):
+                    cleaned = opt.strip()
+                    if cleaned and not looks_like_secret(cleaned):
+                        allowed.add(cleaned)
+                        allowed.add(cleaned.lower())
     return allowed
 
 

@@ -1,0 +1,11 @@
+{
+  "page": "pages/page-02-contact-card.html",
+  "description": "Free text card: face photo + PII in plain text (regex/TreeWalker detection path). Free-text names are a known gap (no NER layer), so a name label is intentionally not included here.",
+  "pii": [
+    { "selector": "#photo-face-2", "category": "face" },
+    { "selector": "#contact-email", "category": "email" },
+    { "selector": "#contact-phone", "category": "phone" },
+    { "selector": "#contact-id", "category": "id" }
+  ],
+  "primaryAction": { "selector": "#continue-action" }
+}

@@ -1,0 +1,6 @@
+{
+  "page": "pages/page-04-control.html",
+  "description": "Control page: no PII, no face. Any redaction produced here is a false positive.",
+  "pii": [],
+  "primaryAction": { "selector": "#read-more" }
+}

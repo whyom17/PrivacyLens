@@ -10,18 +10,61 @@ import {
   isCaptureAndSanitizeRequest,
   isCaptureRequest,
 } from "./captureTab";
+import { warmModelsOffscreen } from "./offscreenRpc";
+import { OFFSCREEN_WARM_MODELS, type OffscreenWarmModelsRequest } from "../utils/messages";
 
 // Keep the offscreen HTML in the extension package (CRXJS/Vite entry).
 void chrome.runtime.getURL("offscreen/index.html");
 
+/**
+ * Phase 8: warm the on-device vision model ahead of the first real capture
+ * so that step isn't a cold model-load. Safe to call more than once — the
+ * detector loader in vision/faceDetector.ts memoizes its in-flight/loaded
+ * promise, so a later real capture or a popup-open warm just reuses it.
+ * Errors are swallowed here: a failed warm just means the first real capture
+ * pays the cold-start cost and fails closed there if the model truly can't
+ * load, same as before this phase.
+ */
+function warmModelsBestEffort(): void {
+  void warmModelsOffscreen().catch(() => undefined);
+}
+
 chrome.runtime.onInstalled.addListener(() => {
   void chrome.sidePanel.setPanelBehavior({ openPanelOnActionClick: false });
   void seedDemoVaultIfMissing();
+  warmModelsBestEffort();
 });
 
 void seedDemoVaultIfMissing();
 
+function isWarmModelsRequest(
+  message: unknown,
+): message is OffscreenWarmModelsRequest {
+  return (
+    typeof message === "object" &&
+    message !== null &&
+    "type" in message &&
+    message.type === OFFSCREEN_WARM_MODELS
+  );
+}
+
 chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
+  if (isWarmModelsRequest(message)) {
+    // Sent by the popup on first open (Popup.tsx) so a fresh service-worker
+    // wake-up still gets the model loading before the user hits "Run agent".
+    void warmModelsOffscreen()
+      .then(sendResponse)
+      .catch((caught: unknown) => {
+        const messageText =
+          caught instanceof Error ? caught.message : "Model warm-up failed.";
+        sendResponse({
+          ok: false,
+          error: { code: "warm_unhandled", message: messageText },
+        });
+      });
+    return true;
+  }
+
   if (isRunAgentLoopRequest(message)) {
     void runAgentLoop(message.task)
       .then(sendResponse)

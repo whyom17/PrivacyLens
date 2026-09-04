@@ -1,13 +1,20 @@
 import {
+  OFFSCREEN_DETECT_FACES,
   OFFSCREEN_INGEST_CAPTURE,
   OFFSCREEN_PING,
   OFFSCREEN_SANITIZE,
+  OFFSCREEN_WARM_MODELS,
+  type OffscreenDetectFacesRequest,
+  type OffscreenDetectFacesResponse,
   type OffscreenIngestRequest,
   type OffscreenIngestResponse,
   type OffscreenPingRequest,
   type OffscreenSanitizeRequest,
   type OffscreenSanitizeResponse,
+  type OffscreenWarmModelsRequest,
+  type OffscreenWarmModelsResponse,
 } from "../utils/messages";
+import { detectFaces, warmVisionModels } from "../vision/faceDetector";
 import {
   OFFSCREEN_CHANNEL,
   isOffscreenEnvelope,
@@ -76,6 +83,62 @@ function isSanitizeRequest(
   );
 }
 
+function isDetectFacesRequest(
+  message: unknown,
+): message is OffscreenDetectFacesRequest {
+  return (
+    typeof message === "object" &&
+    message !== null &&
+    "type" in message &&
+    message.type === OFFSCREEN_DETECT_FACES
+  );
+}
+
+function isWarmModelsRequest(
+  message: unknown,
+): message is OffscreenWarmModelsRequest {
+  return (
+    typeof message === "object" &&
+    message !== null &&
+    "type" in message &&
+    message.type === OFFSCREEN_WARM_MODELS
+  );
+}
+
+/**
+ * Runs face detection on the already-ingested capture, standalone from
+ * fuse+redact. The caller (captureTab.ts) fires this concurrently with the
+ * content script's DOM/regex PII scan (Phase 8 parallelization) instead of
+ * waiting for the DOM scan before starting vision inference.
+ */
+async function runDetectFaces(): Promise<OffscreenDetectFacesResponse> {
+  if (!heldCanvas) {
+    return {
+      ok: false,
+      error: {
+        code: "no_held_frame",
+        message: "No in-memory capture to run vision on. Capture the tab first.",
+      },
+    };
+  }
+  try {
+    const vision = await detectFaces(heldCanvas);
+    return { ok: true, vision };
+  } catch (caught) {
+    const messageText =
+      caught instanceof Error ? caught.message : "Face detection failed.";
+    return {
+      ok: false,
+      error: { code: "vision_failed", message: messageText },
+    };
+  }
+}
+
+async function runWarmModels(): Promise<OffscreenWarmModelsResponse> {
+  const status = await warmVisionModels();
+  return { ok: true, status };
+}
+
 async function runSanitize(
   request: OffscreenSanitizeRequest,
 ): Promise<OffscreenSanitizeResponse> {
@@ -95,6 +158,7 @@ async function runSanitize(
       frame: heldCanvas,
       dom: request.dom,
       captureMs: request.captureMs,
+      vision: request.vision,
     });
     return {
       ok: true,
@@ -114,10 +178,20 @@ async function runSanitize(
 async function handleRpc(
   message: OffscreenRpcRequest,
 ): Promise<
-  { ok: true } | OffscreenIngestResponse | OffscreenSanitizeResponse
+  | { ok: true }
+  | OffscreenIngestResponse
+  | OffscreenSanitizeResponse
+  | OffscreenDetectFacesResponse
+  | OffscreenWarmModelsResponse
 > {
   if (isPingRequest(message)) {
     return { ok: true };
+  }
+  if (isWarmModelsRequest(message)) {
+    return runWarmModels();
+  }
+  if (isDetectFacesRequest(message)) {
+    return runDetectFaces();
   }
   if (isIngestRequest(message)) {
     try {

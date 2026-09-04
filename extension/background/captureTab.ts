@@ -11,6 +11,7 @@ import {
 } from "../utils/messages";
 import { DEMO_CAPTURE_HINT, isDemoCaptureUrl } from "../utils/origin";
 import {
+  detectFacesOffscreen,
   ingestCaptureOffscreen,
   sanitizeHeldFrameOffscreen,
 } from "./offscreenRpc";
@@ -192,9 +193,26 @@ export async function captureAndSanitizeDemoTab(): Promise<CaptureAndSanitizeRes
     };
   }
 
-  const domScan = await scanActiveTabDom(tab.id);
+  // Phase 8: run the content script's DOM/regex PII scan and the offscreen
+  // vision (face) inference concurrently instead of sequentially — they read
+  // independent inputs (live DOM vs. the already-ingested canvas), so there
+  // is no correctness reason to wait for one before starting the other.
+  const [domScan, visionScan] = await Promise.all([
+    scanActiveTabDom(tab.id),
+    detectFacesOffscreen().catch((caught: unknown) => {
+      const message =
+        caught instanceof Error ? caught.message : "Vision detection failed.";
+      return {
+        ok: false as const,
+        error: { code: "offscreen_unreachable", message },
+      };
+    }),
+  ]);
   if (!domScan.ok) {
     return domScan;
+  }
+  if (!visionScan.ok) {
+    return visionScan;
   }
 
   let sanitized;
@@ -204,6 +222,7 @@ export async function captureAndSanitizeDemoTab(): Promise<CaptureAndSanitizeRes
       originalDataUrl: capture.previewDataUrl,
       captureMs: capture.captureMs,
       dom: domScan.scan,
+      vision: visionScan.vision,
     });
   } catch (caught) {
     const message =

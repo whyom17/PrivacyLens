@@ -35,6 +35,44 @@ function delay(ms: number): Promise<void> {
   });
 }
 
+/**
+ * Idempotent-click guard (Phase 8). The agent loop can end up asking for the
+ * same click twice — a retried step after a slow page settle, or the VLM
+ * re-proposing the same target because its screenshot hasn't caught up with
+ * the DOM yet. Re-clicking Submit (or any control) a second time is exactly
+ * the kind of double-submit a demo (and a real form) must not do, so this
+ * module tracks the last clicked target and short-circuits an immediate
+ * repeat into a no-op success instead of clicking again.
+ */
+let lastClick: { plId: string; at: number } | null = null;
+const IDEMPOTENT_CLICK_WINDOW_MS = 4000;
+
+function isControlDisabled(el: HTMLElement): boolean {
+  if (el instanceof HTMLButtonElement || el instanceof HTMLInputElement) {
+    if (el.disabled) {
+      return true;
+    }
+  }
+  return el.getAttribute("aria-disabled") === "true";
+}
+
+/** Returns true when the click was skipped because it is already done. */
+function shouldSkipIdempotentClick(el: HTMLElement, plId: string): boolean {
+  if (isControlDisabled(el)) {
+    return true;
+  }
+  const now = performance.now();
+  if (
+    lastClick &&
+    lastClick.plId === plId &&
+    now - lastClick.at < IDEMPOTENT_CLICK_WINDOW_MS
+  ) {
+    return true;
+  }
+  lastClick = { plId, at: now };
+  return false;
+}
+
 export function ensurePlIds(): void {
   const nodes = document.querySelectorAll(
     "input, textarea, select, button, a[href], [data-pl-id]",
@@ -151,7 +189,26 @@ async function resolveTypeValue(
   );
 }
 
+/** Two animation frames: guarantees the browser has actually painted
+ * whatever DOM mutation the action just made (click/type/select), so the
+ * agent loop's next capture isn't racing a not-yet-rendered frame. Cheap
+ * (usually well under 33ms) compared to the fixed delays already in
+ * agentLoop.ts, and unlike a fixed delay it scales with real paint cost. */
+function waitForPaint(): Promise<void> {
+  return new Promise((resolve) => {
+    requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
+  });
+}
+
 export async function executeAction(action: AgentAction): Promise<ExecuteResult> {
+  const result = await executeActionInner(action);
+  if (result.ok && result.outcome !== "done" && result.outcome !== "waited") {
+    await waitForPaint();
+  }
+  return result;
+}
+
+async function executeActionInner(action: AgentAction): Promise<ExecuteResult> {
   if (!isDemoCaptureUrl(window.location.href)) {
     return fail(
       "origin_not_allowed",
@@ -200,6 +257,10 @@ export async function executeAction(action: AgentAction): Promise<ExecuteResult>
   }
 
   if (action.type === "click") {
+    const plId = el.getAttribute("data-pl-id") || action.target;
+    if (plId && shouldSkipIdempotentClick(el, plId)) {
+      return { ok: true, outcome: "clicked" };
+    }
     el.click();
     return { ok: true, outcome: "clicked" };
   }

@@ -9,7 +9,7 @@
   --muted: #5c6778;
   --card: #fff;
   --line: #c9d3de;
-  font-family: "Noto Sans", "Segoe UI", system-ui, sans-serif;
+  font-family: "Inter", "Roboto", system-ui, sans-serif;
   color: var(--text);
   background: var(--bg);
 }
@@ -196,12 +196,13 @@ h3 {
   margin: 0;
   padding: 16px;
   border: 1px solid var(--line);
-  background: #f7f9fc;
+  background: linear-gradient(135deg, #f7f9fc, #eef2f6);
 }
 
 .card.featured {
-  background: #fff;
+  background: linear-gradient(135deg, #ffffff, #f7f9fc);
   border-color: var(--navy);
+  box-shadow: 0 4px 12px rgba(7, 36, 69, 0.05);
 }
 
 .muted-card {
@@ -296,6 +297,13 @@ button,
   text-decoration: none;
   cursor: pointer;
   font-weight: 650;
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+button:hover,
+.cta:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 4px 8px rgba(0, 0, 0, 0.15);
 }
 
 #submit-claim {

@@ -1,7 +1,9 @@
 import type {
+  OffscreenDetectFacesRequest,
   OffscreenIngestRequest,
   OffscreenPingRequest,
   OffscreenSanitizeRequest,
+  OffscreenWarmModelsRequest,
 } from "./messages";
 
 /** SW ↔ offscreen only. Content scripts cannot see this channel. */
@@ -10,7 +12,9 @@ export const OFFSCREEN_CHANNEL = "privacylens-offscreen-v1";
 export type OffscreenRpcRequest =
   | OffscreenPingRequest
   | OffscreenIngestRequest
-  | OffscreenSanitizeRequest;
+  | OffscreenSanitizeRequest
+  | OffscreenDetectFacesRequest
+  | OffscreenWarmModelsRequest;
 
 export type OffscreenEnvelope = {
   id: string;

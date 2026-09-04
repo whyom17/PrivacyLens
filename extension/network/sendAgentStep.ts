@@ -14,7 +14,13 @@ export type AgentStepOptions = {
   task: string;
   stepIndex?: number;
   serverOrigin?: string;
+  timeoutMs?: number;
 };
+
+// Must exceed the server's own VLM_TIMEOUT_S (default 45s in server/services/settings.py)
+// plus network overhead, or a legitimate slow-but-successful VLM call gets aborted
+// client-side before the server ever responds.
+const DEFAULT_TIMEOUT_MS = 60000;
 
 export type AgentStepResult =
   | {
@@ -142,14 +148,28 @@ export async function sendAgentStep(
   const requestSha256 = await sha256Hex(serialized);
   const networkStarted = performance.now();
 
+  const timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+
   let response: Response;
   try {
     response = await fetch(`${origin}/api/agent/step`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: serialized,
+      signal: controller.signal,
     });
   } catch (caught) {
+    if (caught instanceof DOMException && caught.name === "AbortError") {
+      return {
+        ok: false,
+        error: {
+          code: "network_timeout",
+          message: `Agent server did not respond within ${Math.round(timeoutMs / 1000)}s. Stopping (no retry with unsanitized data).`,
+        },
+      };
+    }
     const message =
       caught instanceof Error
         ? caught.message
@@ -161,6 +181,8 @@ export async function sendAgentStep(
         message: `${message} Is the server running at ${origin}?`,
       },
     };
+  } finally {
+    clearTimeout(timer);
   }
 
   let text: string;

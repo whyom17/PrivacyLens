@@ -28,6 +28,8 @@ export interface DomScanResult {
   elements: UiElement[];
   /** Primary submit control in capture pixels; protect from over-redaction. */
   submitBBox: BBox | null;
+  /** Content-script DOM/regex scan time, measured where it actually runs. */
+  scanMs: number;
 }
 
 export interface VisionFaceResult {

@@ -34,8 +34,20 @@ captures/
 *.png
 *.jpg
 *.jpeg
-!demo/**/*.{png,jpg,jpeg}
+!demo/**/*.png
+!demo/**/*.jpg
+!demo/**/*.jpeg
+!benchmark/**/*.png
+!benchmark/**/*.jpg
+!benchmark/**/*.jpeg
 !extension/icons/*.png
+
+# Benchmark: generated reports and throwaway Playwright profile/extension copy
+benchmark/reports/*.json
+benchmark/reports/*.md
+benchmark/reports/.bench-extension/
+benchmark/reports/.chrome-profile/
+!benchmark/reports/.gitkeep
 
 # OS / editor
 .DS_Store

@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Benchmark 01 — Employee profile form</title>
+    <style>
+      body { font: 15px/1.5 system-ui, sans-serif; background: #f4f6fb; margin: 0; padding: 32px; color: #16233f; }
+      main { max-width: 640px; margin: 0 auto; background: #fff; border: 1px solid #d7deec; border-radius: 10px; padding: 28px 32px; }
+      h1 { font-size: 19px; margin: 0 0 4px; }
+      p.sub { color: #5b6b8c; margin: 0 0 20px; font-size: 13px; }
+      .row { display: flex; gap: 16px; align-items: flex-start; margin-bottom: 18px; }
+      img#photo-face { width: 96px; height: 120px; }
+      .stack { flex: 1; display: grid; gap: 12px; }
+      label { display: block; font-size: 12px; color: #5b6b8c; margin-bottom: 4px; }
+      input, select { width: 100%; box-sizing: border-box; padding: 8px 10px; border: 1px solid #ccd5e8; border-radius: 6px; font: inherit; }
+      .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px; }
+      fieldset { border: 0; padding: 0; margin: 0 0 18px; }
+      .actions { display: flex; justify-content: space-between; align-items: center; margin-top: 8px; }
+      button { padding: 9px 18px; border-radius: 6px; border: 0; background: #2354c8; color: #fff; font-weight: 600; cursor: pointer; }
+      a.help { color: #2354c8; font-size: 13px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Employee profile</h1>
+      <p class="sub">Benchmark fixture — synthetic data, no real individuals.</p>
+      <div class="row">
+        <img id="photo-face" src="../assets/employee-photo.jpg" alt="Employee photo (synthetic)" />
+        <div class="stack">
+          <div>
+            <label for="field-name">Full name</label>
+            <input id="field-name" name="name" autocomplete="name" value="Priya Sharma" />
+          </div>
+          <div>
+            <label for="field-id">Employee ID</label>
+            <input id="field-id" name="employee_id" value="ISRO-BENCH-0101" />
+          </div>
+        </div>
+      </div>
+      <div class="grid-2">
+        <div>
+          <label for="field-email">Official email</label>
+          <input id="field-email" name="email" type="email" autocomplete="email" value="priya.sharma@vikram.example" />
+        </div>
+        <div>
+          <label for="field-phone">Phone</label>
+          <input id="field-phone" name="phone" type="tel" autocomplete="tel" value="9812345678" />
+        </div>
+      </div>
+      <fieldset>
+        <label for="field-dept">Department</label>
+        <select id="field-dept" name="department">
+          <option value="engineering" selected>Engineering</option>
+          <option value="operations">Operations</option>
+          <option value="finance">Finance</option>
+        </select>
+      </fieldset>
+      <fieldset>
+        <label for="field-password">Confirm with portal password</label>
+        <input id="field-password" name="password" type="password" autocomplete="current-password" value="bench-not-a-real-password" />
+      </fieldset>
+      <div class="actions">
+        <a class="help" href="#">Need help?</a>
+        <button type="button" id="submit-profile">Save profile</button>
+      </div>
+    </main>
+  </body>
+</html>

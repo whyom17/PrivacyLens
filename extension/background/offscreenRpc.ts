@@ -1,7 +1,9 @@
 import type {
+  OffscreenDetectFacesResponse,
   OffscreenIngestResponse,
   OffscreenPingResponse,
   OffscreenSanitizeResponse,
+  OffscreenWarmModelsResponse,
 } from "../utils/messages";
 import {
   OFFSCREEN_CHANNEL,
@@ -118,4 +120,26 @@ export async function sanitizeHeldFrameOffscreen(
 ): Promise<OffscreenSanitizeResponse> {
   await ensureOffscreenDocument();
   return callOffscreen<OffscreenSanitizeResponse>(request, 120_000);
+}
+
+/** Runs face detection on the already-ingested capture. See runDetectFaces
+ * in offscreen/main.ts — fired in parallel with the content script's DOM
+ * scan by the caller (Phase 8 parallelization). */
+export async function detectFacesOffscreen(): Promise<OffscreenDetectFacesResponse> {
+  await ensureOffscreenDocument();
+  return callOffscreen<OffscreenDetectFacesResponse>(
+    { type: "OFFSCREEN_DETECT_FACES" },
+    30_000,
+  );
+}
+
+/** Warms the vision model in the offscreen document so the first real
+ * capture isn't a cold start. Safe to call repeatedly — the underlying
+ * loader memoizes the in-flight/loaded detector. */
+export async function warmModelsOffscreen(): Promise<OffscreenWarmModelsResponse> {
+  await ensureOffscreenDocument();
+  return callOffscreen<OffscreenWarmModelsResponse>(
+    { type: "OFFSCREEN_WARM_MODELS" },
+    30_000,
+  );
 }

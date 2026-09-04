@@ -16,8 +16,8 @@ import type {
   DomScanResult,
   SanitizeResultPayload,
   SanitizeTimings,
+  VisionFaceResult,
 } from "../vision/types";
-import { detectFaces } from "../vision/faceDetector";
 
 /**
  * Raw capture pass-through remains forbidden.
@@ -80,7 +80,42 @@ export type SanitizePipelineInput = {
   frame: HTMLCanvasElement | HTMLImageElement;
   dom: DomScanResult;
   captureMs: number;
+  /**
+   * Face-detection result computed by the caller (Phase 8: run in parallel
+   * with the DOM/regex PII scan instead of after it — see captureTab.ts).
+   */
+  vision: VisionFaceResult;
 };
+
+/**
+ * Longest edge of the sanitized image actually uploaded to the server. Boxes
+ * are already burned into the pixels by the time this runs, so shrinking
+ * further here cannot un-redact anything — it only cuts upload bytes/latency
+ * for large (e.g. hi-DPI) captures. Never applied to the local "original"
+ * preview, only to the network-bound sanitized copy.
+ */
+const SANITIZED_MAX_DIM = 1280;
+const SANITIZED_JPEG_QUALITY = 0.72;
+
+function capToMaxDimension(
+  canvas: HTMLCanvasElement,
+  maxDim: number,
+): HTMLCanvasElement {
+  const longest = Math.max(canvas.width, canvas.height);
+  if (longest <= maxDim) {
+    return canvas;
+  }
+  const scale = maxDim / longest;
+  const out = document.createElement("canvas");
+  out.width = Math.max(1, Math.round(canvas.width * scale));
+  out.height = Math.max(1, Math.round(canvas.height * scale));
+  const ctx = out.getContext("2d");
+  if (!ctx) {
+    return canvas;
+  }
+  ctx.drawImage(canvas, 0, 0, out.width, out.height);
+  return out;
+}
 
 /**
  * Hybrid PII: vision faces + DOM/regex → fused boxes → redacted image.
@@ -105,10 +140,15 @@ export async function buildSanitizedContext(
     throw new Error("Captured frame has invalid dimensions.");
   }
 
-  const piiStarted = performance.now();
-  const vision = await detectFaces(input.frame);
+  // Vision (offscreen) and DOM/regex PII scan (content script) already ran
+  // concurrently in the caller — see captureTab.ts. `visionMs` is the vision
+  // backend's own inference time; `input.dom.scanMs` (folded into piiMs
+  // below) is the content script's scan time. Because they overlapped in
+  // wall-clock time, total pipeline time reflects max(vision, PII), not
+  // their sum.
+  const vision = input.vision;
   const visionMs = vision.inferenceMs;
-  const piiMs = Math.round(performance.now() - piiStarted) - visionMs;
+  const piiMs = Math.round(input.dom.scanMs ?? 0);
 
   const fused = protectSubmitControl(
     fuseDetections(
@@ -129,10 +169,24 @@ export async function buildSanitizedContext(
   }
   sourceCtx.drawImage(input.frame, 0, 0);
 
-  const redacted = redactCapture(source, fused, {
+  const redactedFull = redactCapture(source, fused, {
     mimeType: "image/jpeg",
-    quality: 0.72,
+    quality: SANITIZED_JPEG_QUALITY,
   });
+  // Downscale the already-redacted image for the network upload only; boxes
+  // are burned in above, so this cannot weaken redaction, only shrink bytes.
+  const uploadCanvas = capToMaxDimension(redactedFull.canvas, SANITIZED_MAX_DIM);
+  const redacted =
+    uploadCanvas === redactedFull.canvas
+      ? redactedFull
+      : {
+          ...redactedFull,
+          canvas: uploadCanvas,
+          dataUrl: uploadCanvas.toDataURL(
+            redactedFull.mimeType,
+            SANITIZED_JPEG_QUALITY,
+          ),
+        };
   const redactionMs = Math.round(performance.now() - redactionStarted);
 
   const redactions = toRedactionRegions(fused);
@@ -149,13 +203,15 @@ export async function buildSanitizedContext(
   };
 
   const context = SanitizedContext.fromPayload(payload);
+  // Phase 8: vision and DOM/regex PII scanning ran concurrently (see
+  // captureTab.ts), so wall-clock total uses max(vision, PII), not their sum.
   const timings: SanitizeTimings = {
     captureMs: input.captureMs,
     visionMs,
     piiMs: Math.max(0, piiMs),
     redactionMs,
     totalMs:
-      input.captureMs + visionMs + Math.max(0, piiMs) + redactionMs,
+      input.captureMs + Math.max(visionMs, Math.max(0, piiMs)) + redactionMs,
   };
 
   return {

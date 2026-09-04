@@ -141,13 +141,14 @@ function pushDetection(
 }
 
 export function scanDomForPii(): DomScanResult {
+  const scanStarted = performance.now();
   const dpr = window.devicePixelRatio || 1;
   const detections: DetectionRegion[] = [];
   const elements: UiElement[] = [];
   let submitBBox: BBox | null = null;
 
   const interactive = document.querySelectorAll(
-    "input, textarea, select, button, a[href], [data-pl-id], img#employee-photo, img[data-pl-id='employee-photo']",
+    "input, textarea, select, button, a[href], [data-pl-id]",
   );
 
   interactive.forEach((node, index) => {
@@ -168,11 +169,7 @@ export function scanDomForPii(): DomScanResult {
     const bbox = scaleCssRectToCapture(rect, dpr);
     const plId = el.getAttribute("data-pl-id") || el.id || `el-${index}`;
 
-    if (
-      el.matches("#employee-photo, img[data-pl-id='employee-photo']")
-    ) {
-      pushDetection(detections, "face", bbox, "dom", 0.9);
-    }
+
 
     if (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement) {
       const fromType = categoryFromInput(el);
@@ -245,5 +242,6 @@ export function scanDomForPii(): DomScanResult {
     detections,
     elements,
     submitBBox,
+    scanMs: Math.round(performance.now() - scanStarted),
   };
 }

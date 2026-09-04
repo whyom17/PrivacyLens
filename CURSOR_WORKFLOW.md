@@ -1,4 +1,4 @@
-# PrivacyLens — Cursor Workflow
+# SecureLens — Cursor Workflow
 
 SIH 2026 · PS-26171 · ISRO · On-device Visual Perception for Light-weight Browser Agents
 

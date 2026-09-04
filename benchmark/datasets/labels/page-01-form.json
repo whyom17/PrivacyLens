@@ -1,0 +1,13 @@
+{
+  "page": "pages/page-01-form.html",
+  "description": "Structured form: face photo + labeled inputs (DOM/attribute detection path).",
+  "pii": [
+    { "selector": "#photo-face", "category": "face" },
+    { "selector": "#field-name", "category": "name" },
+    { "selector": "#field-id", "category": "id" },
+    { "selector": "#field-email", "category": "email" },
+    { "selector": "#field-phone", "category": "phone" },
+    { "selector": "#field-password", "category": "password" }
+  ],
+  "primaryAction": { "selector": "#submit-profile" }
+}

@@ -158,10 +158,43 @@ def _provider_http_error(response: httpx.Response) -> str:
     return f"VLM provider returned HTTP {response.status_code}"
 
 
+# Phase 10: interface swap-readiness check (D4 — "Interface must be
+# swappable to open-weights later"). `server/agent/step.py` and
+# `server/api/main.py` only ever depend on the `VlmClient` Protocol above and
+# this factory; neither imports `GeminiVlm`/`OpenAICompatVlm` directly, so a
+# new provider can be added here without touching agent/api code.
+#
+# `OpenAICompatVlm` already covers the common open-weights path: most local
+# serving stacks (vLLM, llama.cpp's `server`, text-generation-webui, Ollama's
+# `/v1` compat endpoint) expose an OpenAI-compatible `chat/completions` route
+# with vision `image_url` support. Pointing `VLM_PROVIDER=openai` and
+# `VLM_BASE_URL` at one of those (e.g. `http://127.0.0.1:11434/v1` for
+# Ollama) is the swap — no code change, only `.env`. This repo does not
+# bundle or download an open-weights model; that remains a deliberately
+# deferred integration (see CURSOR_WORKFLOW.md Phase 10), this is interface
+# readiness only.
+_KNOWN_PROVIDERS = {
+    "gemini": "gemini",
+    "openai": "openai",
+    "openai_compat": "openai",
+    # Common self-hosted / open-weights aliases that all speak the same
+    # OpenAI-compatible chat-completions shape as OpenAICompatVlm expects.
+    "ollama": "openai",
+    "vllm": "openai",
+    "local": "openai",
+}
+
+
 def build_vlm_client(settings: Settings, http: httpx.AsyncClient) -> VlmClient:
-    provider = settings.vlm_provider.strip().lower()
+    provider_raw = settings.vlm_provider.strip().lower()
     if not settings.vlm_api_key.strip():
         raise VlmConfigError("VLM_API_KEY is not set")
-    if provider in ("openai", "openai_compat"):
+    provider = _KNOWN_PROVIDERS.get(provider_raw)
+    if provider is None:
+        raise VlmConfigError(
+            f"Unknown VLM_PROVIDER '{settings.vlm_provider}'. "
+            f"Known values: {sorted(_KNOWN_PROVIDERS)}."
+        )
+    if provider == "openai":
         return OpenAICompatVlm(settings, http)
     return GeminiVlm(settings, http)

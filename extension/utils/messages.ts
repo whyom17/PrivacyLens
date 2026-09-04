@@ -3,6 +3,8 @@ export const CAPTURE_AND_SANITIZE = "CAPTURE_AND_SANITIZE" as const;
 export const OFFSCREEN_PING = "OFFSCREEN_PING" as const;
 export const OFFSCREEN_INGEST_CAPTURE = "OFFSCREEN_INGEST_CAPTURE" as const;
 export const OFFSCREEN_SANITIZE = "OFFSCREEN_SANITIZE" as const;
+export const OFFSCREEN_DETECT_FACES = "OFFSCREEN_DETECT_FACES" as const;
+export const OFFSCREEN_WARM_MODELS = "OFFSCREEN_WARM_MODELS" as const;
 export const SCAN_DOM_PII = "SCAN_DOM_PII" as const;
 export const RUN_AGENT_STEP = "RUN_AGENT_STEP" as const;
 export const RUN_AGENT_LOOP = "RUN_AGENT_LOOP" as const;
@@ -71,6 +73,13 @@ export type OffscreenSanitizeRequest = {
   originalDataUrl: string;
   captureMs: number;
   dom: import("../vision/types").DomScanResult;
+  /**
+   * Precomputed vision result (from OFFSCREEN_DETECT_FACES), gathered by the
+   * caller in parallel with the content script's DOM/regex PII scan
+   * (Phase 8: parallelize vision vs DOM PII detection). Sanitize no longer
+   * runs face detection itself — it only fuses + redacts.
+   */
+  vision: import("../vision/types").VisionFaceResult;
 };
 
 export type OffscreenSanitizeResponse =
@@ -80,6 +89,23 @@ export type OffscreenSanitizeResponse =
       sanitizedPayload: import("../schemas/contracts").SanitizedContextPayload;
     }
   | { ok: false; error: AgentError };
+
+export type OffscreenDetectFacesRequest = {
+  type: typeof OFFSCREEN_DETECT_FACES;
+};
+
+export type OffscreenDetectFacesResponse =
+  | { ok: true; vision: import("../vision/types").VisionFaceResult }
+  | { ok: false; error: AgentError };
+
+export type OffscreenWarmModelsRequest = {
+  type: typeof OFFSCREEN_WARM_MODELS;
+};
+
+export type OffscreenWarmModelsResponse = {
+  ok: true;
+  status: import("../vision/faceDetector").VisionStatus;
+};
 
 export type ScanDomPiiRequest = {
   type: typeof SCAN_DOM_PII;

@@ -69,6 +69,10 @@ function boxToRegion(
   score: number,
   imageWidth: number,
   imageHeight: number,
+  // Maps a raw-pixel box from the (possibly downscaled) detector input back
+  // to full-capture pixels. Normalized (0..1) boxes are resolution-independent
+  // and ignore this — only the raw-pixel branch needs it.
+  pixelScale = 1,
 ): DetectionRegion {
   const normalized =
     box.originX >= 0 &&
@@ -86,10 +90,10 @@ function boxToRegion(
         height: box.height * imageHeight,
       }
     : {
-        x: box.originX,
-        y: box.originY,
-        width: box.width,
-        height: box.height,
+        x: box.originX * pixelScale,
+        y: box.originY * pixelScale,
+        width: box.width * pixelScale,
+        height: box.height * pixelScale,
       };
 
   const padX = bbox.width * 0.08;
@@ -109,7 +113,43 @@ function boxToRegion(
   };
 }
 
-/** Real in-browser BlazeFace inference. Fail closed on load/detect errors. */
+/**
+ * Longest edge fed to the face detector. Screenshots (especially retina /
+ * hi-DPI captures) can be 2500px+ on a side; BlazeFace's own input is a small
+ * fixed square, so inference time scales mostly with the cost of resizing +
+ * copying the source bitmap, not with detection accuracy. Downscaling to this
+ * before detect() cuts that cost without dropping recall: a face large enough
+ * to be a redaction target on a form/portal screenshot is still comfortably
+ * bigger than BlazeFace's minimum detectable size at this resolution. Boxes
+ * are scaled back up to full-capture pixels before they're used, so the
+ * *redaction* always happens at full resolution — this only speeds up where
+ * boxes come from.
+ */
+const VISION_MAX_DIM = 1280;
+
+function downscaleForVision(
+  image: HTMLImageElement | HTMLCanvasElement,
+  width: number,
+  height: number,
+): { source: HTMLImageElement | HTMLCanvasElement; scale: number } {
+  const longest = Math.max(width, height);
+  if (longest <= VISION_MAX_DIM) {
+    return { source: image, scale: 1 };
+  }
+  const scale = VISION_MAX_DIM / longest;
+  const small = document.createElement("canvas");
+  small.width = Math.max(1, Math.round(width * scale));
+  small.height = Math.max(1, Math.round(height * scale));
+  const ctx = small.getContext("2d");
+  if (!ctx) {
+    // Fail safe to full-res detection rather than skipping vision.
+    return { source: image, scale: 1 };
+  }
+  ctx.drawImage(image, 0, 0, small.width, small.height);
+  // Scale factor to map a box detected on `small` back to full-res pixels.
+  return { source: small, scale: width / small.width };
+}
+
 export async function detectFaces(
   image: HTMLImageElement | HTMLCanvasElement,
 ): Promise<VisionFaceResult> {
@@ -120,15 +160,48 @@ export async function detectFaces(
   const height =
     image instanceof HTMLImageElement ? image.naturalHeight : image.height;
 
-  const result = detector.detect(image);
   const detections: DetectionRegion[] = [];
-  for (const det of result.detections ?? []) {
-    const bb = det.boundingBox;
-    if (!bb) {
-      continue;
-    }
+
+  // 1. Detect on full image
+  const full = downscaleForVision(image, width, height);
+  const resultFull = detector.detect(full.source);
+  for (const det of resultFull.detections ?? []) {
+    if (!det.boundingBox) continue;
     const score = det.categories?.[0]?.score ?? 0.5;
-    detections.push(boxToRegion(bb, score, width, height));
+    detections.push(boxToRegion(det.boundingBox, score, width, height, full.scale));
+  }
+
+  // 2. Detect on 2x2 tiles to catch smaller faces
+  const tileW = width / 2;
+  const tileH = height / 2;
+  for (let row = 0; row < 2; row++) {
+    for (let col = 0; col < 2; col++) {
+      const tileCanvas = document.createElement("canvas");
+      tileCanvas.width = tileW;
+      tileCanvas.height = tileH;
+      const ctx = tileCanvas.getContext("2d");
+      if (!ctx) continue;
+      
+      ctx.drawImage(
+        image, 
+        col * tileW, row * tileH, tileW, tileH, 
+        0, 0, tileW, tileH
+      );
+      
+      const offsetX = col * tileW;
+      const offsetY = row * tileH;
+      const tileScale = downscaleForVision(tileCanvas, tileW, tileH);
+      const resultTile = detector.detect(tileScale.source);
+      
+      for (const det of resultTile.detections ?? []) {
+        if (!det.boundingBox) continue;
+        const score = det.categories?.[0]?.score ?? 0.5;
+        const region = boxToRegion(det.boundingBox, score, tileW, tileH, tileScale.scale);
+        region.bbox.x += offsetX;
+        region.bbox.y += offsetY;
+        detections.push(region);
+      }
+    }
   }
 
   return {
