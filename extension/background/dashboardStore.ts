@@ -4,9 +4,11 @@ import {
   type DashboardSnapshot,
 } from "../ui/dashboardTypes";
 
+import { ext } from "../utils/browserApi";
+
 export async function readDashboard(): Promise<DashboardSnapshot> {
   try {
-    const stored = await chrome.storage.session.get(DASHBOARD_STORAGE_KEY);
+    const stored = await ext.storage.session.get(DASHBOARD_STORAGE_KEY);
     const value = stored[DASHBOARD_STORAGE_KEY];
     if (!value || typeof value !== "object") {
       return defaultDashboard();
@@ -30,7 +32,7 @@ export async function publishDashboard(
       ...patch,
       updatedAt: Date.now(),
     };
-    await chrome.storage.session.set({ [DASHBOARD_STORAGE_KEY]: next });
+    await ext.storage.session.set({ [DASHBOARD_STORAGE_KEY]: next });
   } catch (caught) {
     const message =
       caught instanceof Error ? caught.message : "Could not write dashboard state.";

@@ -1,4 +1,4 @@
-import type { SanitizedContext } from "../privacy/sanitizedContext";
+import { SanitizedContext } from "../privacy/sanitizedContext";
 import type {
   AgentAction,
   AgentStepRequest,
@@ -131,6 +131,23 @@ function errorFromHttpBody(status: number, text: string): AgentStepResult {
 }
 
 /**
+ * Compile-time brand is not enough: a raw `dataUrl` string or LocalCapture
+ * must fail at runtime too, or a future `any` send path could leak.
+ */
+export function requireSanitizedContext(ctx: unknown): SanitizedContext {
+  if (!(ctx instanceof SanitizedContext)) {
+    throw new Error(
+      "sendAgentStep only accepts SanitizedContext. Unredacted frames are refused (fail closed).",
+    );
+  }
+  const payload = ctx.toPayload();
+  if (!payload?.image?.data_base64 || !Array.isArray(payload.redactions)) {
+    throw new Error("sendAgentStep refused an incomplete sanitized payload.");
+  }
+  return ctx;
+}
+
+/**
  * Only entry to the agent HTTP API. Callers must already hold a SanitizedContext.
  * Does not accept data URLs, ImageData, or LocalCapture.
  */
@@ -138,10 +155,11 @@ export async function sendAgentStep(
   ctx: SanitizedContext,
   options: AgentStepOptions,
 ): Promise<AgentStepResult> {
+  const sanitized = requireSanitizedContext(ctx);
   const origin = (options.serverOrigin ?? DEFAULT_AGENT_SERVER).replace(/\/$/, "");
   const body: AgentStepRequest = {
     task: options.task,
-    context: ctx.toPayload(),
+    context: sanitized.toPayload(),
     step_index: options.stepIndex ?? 0,
   };
   const serialized = JSON.stringify(body);

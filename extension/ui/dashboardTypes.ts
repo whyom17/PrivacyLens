@@ -1,6 +1,6 @@
 import type { AgentLoopStepSummary } from "../utils/messages";
 import type { RedactionCategory } from "../schemas/contracts";
-import type { SanitizeTimings } from "../vision/types";
+import type { FaceSource, SanitizeTimings } from "../vision/types";
 
 export const DASHBOARD_STORAGE_KEY = "plDashboard";
 
@@ -23,6 +23,9 @@ export type DashboardSnapshot = {
   lastTimings: SanitizeTimings | null;
   lastNetworkMs: number | null;
   lastExecuteMs: number | null;
+  lastPayloadBytes: number | null;
+  lastJpegBytes: number | null;
+  lastHeapBytes: number | null;
   visionBackend: "webgpu" | "wasm" | null;
   modelBytes: number | null;
   originalPreviewDataUrl: string | null;
@@ -30,6 +33,8 @@ export type DashboardSnapshot = {
   clientRequestSha256: string | null;
   lastAction: LastActionCard | null;
   steps: AgentLoopStepSummary[];
+  faceCount: number | null;
+  faceSource: FaceSource | null;
 };
 
 export function emptyDetectionCounts(): Record<RedactionCategory, number> {
@@ -61,6 +66,9 @@ export function defaultDashboard(): DashboardSnapshot {
     lastTimings: null,
     lastNetworkMs: null,
     lastExecuteMs: null,
+    lastPayloadBytes: null,
+    lastJpegBytes: null,
+    lastHeapBytes: null,
     visionBackend: null,
     modelBytes: null,
     originalPreviewDataUrl: null,
@@ -68,5 +76,7 @@ export function defaultDashboard(): DashboardSnapshot {
     clientRequestSha256: null,
     lastAction: null,
     steps: [],
+    faceCount: null,
+    faceSource: null,
   };
 }

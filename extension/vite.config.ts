@@ -5,6 +5,12 @@ import manifest from "./manifest.config";
 
 export default defineConfig({
   plugins: [react(), crx({ manifest })],
+  resolve: {
+    conditions: ["onnxruntime-web-use-extern-wasm"],
+  },
+  optimizeDeps: {
+    exclude: ["onnxruntime-web"],
+  },
   build: {
     rollupOptions: {
       input: {

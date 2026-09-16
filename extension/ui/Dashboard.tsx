@@ -12,6 +12,8 @@ import {
   type InspectorLast,
 } from "../utils/inspectorClient";
 import type { RedactionCategory } from "../schemas/contracts";
+import { ext } from "../utils/browserApi";
+import { taskCompletedBanner } from "./privacySuccessCopy";
 
 type PreviewMode = "original" | "sanitized" | "server";
 
@@ -56,7 +58,7 @@ export function Dashboard(props: {
   const [inspectorError, setInspectorError] = useState<string | null>(null);
 
   useEffect(() => {
-    void chrome.storage.session.get(DASHBOARD_STORAGE_KEY).then((stored) => {
+    void ext.storage.session.get(DASHBOARD_STORAGE_KEY).then((stored) => {
       setDash(dashFromStorage(stored[DASHBOARD_STORAGE_KEY]));
     });
     function onChanged(
@@ -68,8 +70,8 @@ export function Dashboard(props: {
       }
       setDash(dashFromStorage(changes[DASHBOARD_STORAGE_KEY].newValue));
     }
-    chrome.storage.onChanged.addListener(onChanged);
-    return () => chrome.storage.onChanged.removeListener(onChanged);
+    ext.storage.onChanged.addListener(onChanged);
+    return () => ext.storage.onChanged.removeListener(onChanged);
   }, []);
 
   useEffect(() => {
@@ -89,7 +91,7 @@ export function Dashboard(props: {
   }, []);
 
   useEffect(() => {
-    if (mode !== "server" && !dash.clientRequestSha256) {
+    if (mode !== "server" && !dash.clientRequestSha256 && dash.loopStatus !== "completed") {
       return;
     }
     let cancelled = false;
@@ -114,7 +116,7 @@ export function Dashboard(props: {
     return () => {
       cancelled = true;
     };
-  }, [mode, dash.clientRequestSha256, dash.updatedAt]);
+  }, [mode, dash.clientRequestSha256, dash.updatedAt, dash.loopStatus]);
 
   const counts = dash.detectionCounts ?? emptyDetectionCounts();
   const countsReady = dash.detectionCounts !== null;
@@ -129,6 +131,13 @@ export function Dashboard(props: {
       : mode === "sanitized"
         ? dash.sanitizedPreviewDataUrl
         : inspector?.imageDataUrl ?? null;
+
+  const completedBanner = taskCompletedBanner({
+    loopCompleted: dash.loopStatus === "completed",
+    inspectorReceived: Boolean(inspector?.received),
+    shaMatch,
+    categories: inspector?.redactionCategories ?? [],
+  });
 
   const banner =
     mode === "original"
@@ -175,6 +184,9 @@ export function Dashboard(props: {
       <p className="muted hint">
         Counts come from the last local redaction (vision + DOM + regex). They
         are not hardcoded.
+        {countsReady
+          ? ` Faces: ${dash.faceCount ?? counts.face} · source ${dash.faceSource ?? "none"}.`
+          : ""}
       </p>
 
       <section className="status">
@@ -234,9 +246,12 @@ export function Dashboard(props: {
         ) : null}
       </section>
 
-      {dash.loopStatus === "completed" ? (
-        <p className="banner ok" role="status">
-          Task completed. Server never received password, ID, or face.
+      {completedBanner.text ? (
+        <p
+          className={completedBanner.kind === "privacy_ok" ? "banner ok" : "banner"}
+          role="status"
+        >
+          {completedBanner.text}
         </p>
       ) : null}
 
@@ -247,24 +262,46 @@ export function Dashboard(props: {
       ) : null}
 
       {dash.lastTimings ? (
-        <section className="timings" aria-label="Per-step timings">
-          <h2>Last step timings</h2>
+        <section className="timings" aria-label="Local vs cloud timings">
+          <h2>Client resources (this capture)</h2>
+          <p className="timing-group-label">Local preprocess</p>
           <ul>
             <li>capture {dash.lastTimings.captureMs} ms</li>
             <li>vision {dash.lastTimings.visionMs} ms</li>
             <li>PII {dash.lastTimings.piiMs} ms</li>
             <li>redact {dash.lastTimings.redactionMs} ms</li>
-            {dash.lastNetworkMs !== null ? (
-              <li>network {dash.lastNetworkMs} ms</li>
+            {dash.lastTimings.serializationMs !== undefined ? (
+              <li>encode {dash.lastTimings.serializationMs} ms</li>
             ) : null}
-            {dash.lastExecuteMs !== null ? (
-              <li>execute {dash.lastExecuteMs} ms</li>
-            ) : null}
-            <li>pipeline {dash.lastTimings.totalMs} ms</li>
+            <li>local total {dash.lastTimings.totalMs} ms</li>
+          </ul>
+          <p className="timing-group-label">Cloud / execute</p>
+          <ul>
+            <li>
+              network/VLM{" "}
+              {dash.lastNetworkMs !== null ? `${dash.lastNetworkMs} ms` : "—"}
+            </li>
+            <li>
+              execute{" "}
+              {dash.lastExecuteMs !== null ? `${dash.lastExecuteMs} ms` : "—"}
+            </li>
           </ul>
           <p className="muted">
             {dash.visionBackend ?? "—"} · model{" "}
             {dash.modelBytes !== null ? formatModelSize(dash.modelBytes) : "—"}
+            {dash.lastJpegBytes !== null
+              ? ` · JPEG ${formatModelSize(dash.lastJpegBytes)}`
+              : ""}
+            {dash.lastPayloadBytes !== null
+              ? ` · payload ${formatModelSize(dash.lastPayloadBytes)}`
+              : ""}
+            {dash.lastHeapBytes !== null
+              ? ` · JS heap ${formatModelSize(dash.lastHeapBytes)}`
+              : ""}
+          </p>
+          <p className="muted hint">
+            Live telemetry. JS heap is omitted when Chrome does not expose it
+            — not process RAM.
           </p>
         </section>
       ) : null}
@@ -305,6 +342,7 @@ export function Dashboard(props: {
           <p className="banner" role="status">
             {banner}
           </p>
+          <p className="muted hint">Five-beat proof (no DevTools)</p>
           <div className="toggle three" role="group" aria-label="Preview mode">
             <button
               type="button"
@@ -312,6 +350,7 @@ export function Dashboard(props: {
               onClick={() => setMode("original")}
             >
               Original
+              <span className="toggle-sub">NOT SENT</span>
             </button>
             <button
               type="button"
@@ -319,6 +358,7 @@ export function Dashboard(props: {
               onClick={() => setMode("sanitized")}
             >
               Sanitized
+              <span className="toggle-sub">local redact</span>
             </button>
             <button
               type="button"
@@ -326,6 +366,7 @@ export function Dashboard(props: {
               onClick={() => setMode("server")}
             >
               Server received
+              <span className="toggle-sub">live inspector</span>
             </button>
           </div>
           {mode === "server" && inspectorError ? (
@@ -347,17 +388,17 @@ export function Dashboard(props: {
             <p className="muted">No image for this pane yet.</p>
           )}
           {mode === "server" ? (
-            <p className="muted">
+            <p className={shaMatch === false ? "error" : "muted"}>
               Inspector SHA{" "}
               {inspector?.sha256 ? inspector.sha256.slice(0, 12) : "—"}
               {dash.clientRequestSha256
                 ? ` · client ${dash.clientRequestSha256.slice(0, 12)}`
                 : ""}
               {shaMatch === true
-                ? " · match"
+                ? " · match (same bytes the client sent)"
                 : shaMatch === false
-                  ? " · mismatch"
-                  : ""}
+                  ? " · mismatch — not this POST"
+                  : " · waiting for client SHA"}
               {" · "}
               <a
                 href="http://127.0.0.1:8000/inspector"

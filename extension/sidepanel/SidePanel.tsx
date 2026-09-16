@@ -9,24 +9,12 @@ import {
   type RunAgentStepResponse,
 } from "../utils/messages";
 import { Dashboard } from "../ui/Dashboard";
+import { sendRuntimeMessage } from "../utils/browserApi";
 
 const DEFAULT_TASK = "Submit reimbursement form";
 
 function send<T>(message: object): Promise<T> {
-  return new Promise((resolve, reject) => {
-    chrome.runtime.sendMessage(message, (response: T | undefined) => {
-      const err = chrome.runtime.lastError?.message;
-      if (err) {
-        reject(new Error(err));
-        return;
-      }
-      if (response === undefined) {
-        reject(new Error("No response. Reload the SecureLens extension."));
-        return;
-      }
-      resolve(response);
-    });
-  });
+  return sendRuntimeMessage<T>(message);
 }
 
 export function SidePanel() {
@@ -38,9 +26,7 @@ export function SidePanel() {
   // Phase 8: warm the on-device vision model as soon as the side panel
   // opens (mirrors Popup.tsx) so a run started from here isn't a cold start.
   useEffect(() => {
-    chrome.runtime.sendMessage({ type: OFFSCREEN_WARM_MODELS }, () => {
-      void chrome.runtime.lastError;
-    });
+    void sendRuntimeMessage({ type: OFFSCREEN_WARM_MODELS }).catch(() => undefined);
   }, []);
 
   async function onSanitize(): Promise<void> {

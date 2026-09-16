@@ -13,8 +13,11 @@ declare const sanitizedBrand: unique symbol;
  */
 export class SanitizedContext {
   declare readonly [sanitizedBrand]: true;
+  readonly payload: SanitizedContextPayload;
 
-  private constructor(readonly payload: SanitizedContextPayload) {}
+  private constructor(payload: SanitizedContextPayload) {
+    this.payload = payload;
+  }
 
   /** Only `privacy/sanitizer` may call this after redaction succeeds. */
   static fromPayload(payload: SanitizedContextPayload): SanitizedContext {

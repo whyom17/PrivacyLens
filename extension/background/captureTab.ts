@@ -18,10 +18,7 @@ import {
 import { rememberSanitizedPayload } from "./agentStep";
 import { publishDashboard } from "./dashboardStore";
 import { logLocalTelemetry } from "../telemetry";
-
-function lastErrorMessage(): string | undefined {
-  return chrome.runtime.lastError?.message;
-}
+import { ext, lastErrorMessage } from "../utils/browserApi";
 
 function isNoReceiver(message: string): boolean {
   return message.includes("Receiving end");
@@ -40,11 +37,11 @@ async function ingestIntoCanvas(
 }
 
 async function injectDemoContentScript(tabId: number): Promise<void> {
-  const files = chrome.runtime.getManifest().content_scripts?.[0]?.js;
+  const files = ext.runtime.getManifest().content_scripts?.[0]?.js;
   if (!files?.length) {
     throw new Error("Manifest is missing the demo content script.");
   }
-  await chrome.scripting.executeScript({
+  await ext.scripting.executeScript({
     target: { tabId },
     files,
   });
@@ -55,7 +52,7 @@ export async function ensureDemoContentScript(tabId: number): Promise<void> {
 }
 
 async function requestDomScan(tabId: number): Promise<ScanDomPiiResponse> {
-  const response = (await chrome.tabs.sendMessage(tabId, {
+  const response = (await ext.tabs.sendMessage(tabId, {
     type: SCAN_DOM_PII,
   })) as ScanDomPiiResponse | undefined;
   const err = lastErrorMessage();
@@ -107,7 +104,7 @@ async function scanActiveTabDom(tabId: number): Promise<ScanDomPiiResponse> {
 
 export async function captureVisibleDemoTab(): Promise<CaptureVisibleTabResponse> {
   const started = performance.now();
-  const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+  const [tab] = await ext.tabs.query({ active: true, currentWindow: true });
   const queryErr = lastErrorMessage();
   if (queryErr) {
     return {
@@ -136,7 +133,7 @@ export async function captureVisibleDemoTab(): Promise<CaptureVisibleTabResponse
 
   let dataUrl: string | undefined;
   try {
-    dataUrl = await chrome.tabs.captureVisibleTab(tab.windowId, {
+    dataUrl = await ext.tabs.captureVisibleTab(tab.windowId, {
       format: "png",
     });
   } catch (caught) {
@@ -182,7 +179,7 @@ export async function captureAndSanitizeDemoTab(): Promise<CaptureAndSanitizeRes
     return capture;
   }
 
-  const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+  const [tab] = await ext.tabs.query({ active: true, currentWindow: true });
   if (!tab?.id) {
     return {
       ok: false,
@@ -193,21 +190,23 @@ export async function captureAndSanitizeDemoTab(): Promise<CaptureAndSanitizeRes
     };
   }
 
-  // Phase 8: run the content script's DOM/regex PII scan and the offscreen
-  // vision (face) inference concurrently instead of sequentially — they read
-  // independent inputs (live DOM vs. the already-ingested canvas), so there
-  // is no correctness reason to wait for one before starting the other.
-  const [domScan, visionScan] = await Promise.all([
-    scanActiveTabDom(tab.id),
-    detectFacesOffscreen().catch((caught: unknown) => {
-      const message =
-        caught instanceof Error ? caught.message : "Vision detection failed.";
-      return {
-        ok: false as const,
-        error: { code: "offscreen_unreachable", message },
-      };
-    }),
-  ]);
+  // Image ROIs from the DOM scan are required for portal-sized face crops,
+  // so vision waits for that geometry (still no pixels off-device).
+  const domScan = await scanActiveTabDom(tab.id);
+  if (!domScan.ok) {
+    return domScan;
+  }
+  let visionScan;
+  try {
+    visionScan = await detectFacesOffscreen(domScan.scan.imageRois);
+  } catch (caught) {
+    const message =
+      caught instanceof Error ? caught.message : "Vision detection failed.";
+    visionScan = {
+      ok: false as const,
+      error: { code: "offscreen_unreachable", message },
+    };
+  }
   if (!domScan.ok) {
     return domScan;
   }
@@ -245,17 +244,25 @@ export async function captureAndSanitizeDemoTab(): Promise<CaptureAndSanitizeRes
     detectionCounts: result.detectionCounts,
     redactionCount: result.redactions.length,
     payloadBytes: result.payloadBytes,
+    jpegBytes: result.jpegBytes,
     heapBytes: result.heapBytes,
     cacheHit: result.cacheHit,
+    faceCount: result.faceCount,
+    faceSource: result.faceSource,
   });
   void publishDashboard({
     detectionCounts: result.detectionCounts,
     lastTimings: result.timings,
     visionBackend: result.visionBackend,
     modelBytes: result.modelBytes,
+    lastPayloadBytes: result.payloadBytes,
+    lastJpegBytes: result.jpegBytes,
+    lastHeapBytes: result.heapBytes ?? null,
     originalPreviewDataUrl: result.originalPreviewDataUrl,
     sanitizedPreviewDataUrl: result.sanitizedPreviewDataUrl,
     error: null,
+    faceCount: result.faceCount,
+    faceSource: result.faceSource,
   });
   return {
     ok: true,
@@ -272,7 +279,10 @@ export async function captureAndSanitizeDemoTab(): Promise<CaptureAndSanitizeRes
     modelBytes: result.modelBytes,
     cacheHit: result.cacheHit,
     payloadBytes: result.payloadBytes,
+    jpegBytes: result.jpegBytes,
     heapBytes: result.heapBytes,
+    faceCount: result.faceCount,
+    faceSource: result.faceSource,
     sanitizedPayload,
   };
 }

@@ -45,6 +45,10 @@ def visible_nonsecret_values(elements: list[UiElement]) -> set[str]:
                     if cleaned and not looks_like_secret(cleaned):
                         allowed.add(cleaned)
                         allowed.add(cleaned.lower())
+        selected = (el.selected or "").strip()
+        if selected and not looks_like_secret(selected):
+            allowed.add(selected)
+            allowed.add(selected.lower())
     return allowed
 
 

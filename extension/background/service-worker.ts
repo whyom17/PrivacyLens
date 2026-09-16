@@ -12,9 +12,10 @@ import {
 } from "./captureTab";
 import { warmModelsOffscreen } from "./offscreenRpc";
 import { OFFSCREEN_WARM_MODELS, type OffscreenWarmModelsRequest } from "../utils/messages";
+import { ext } from "../utils/browserApi";
 
 // Keep the offscreen HTML in the extension package (CRXJS/Vite entry).
-void chrome.runtime.getURL("offscreen/index.html");
+void ext.runtime.getURL("offscreen/index.html");
 
 /**
  * Phase 8: warm the on-device vision model ahead of the first real capture
@@ -29,10 +30,12 @@ function warmModelsBestEffort(): void {
   void warmModelsOffscreen().catch(() => undefined);
 }
 
-chrome.runtime.onInstalled.addListener(() => {
-  void chrome.sidePanel.setPanelBehavior({ openPanelOnActionClick: false });
-  if (typeof chrome !== "undefined" && chrome.storage?.session?.setAccessLevel) {
-    void chrome.storage.session.setAccessLevel({
+ext.runtime.onInstalled.addListener(() => {
+  if (ext.sidePanel?.setPanelBehavior) {
+    void ext.sidePanel.setPanelBehavior({ openPanelOnActionClick: false });
+  }
+  if (ext.storage?.session?.setAccessLevel) {
+    void ext.storage.session.setAccessLevel({
       accessLevel: "TRUSTED_AND_UNTRUSTED_CONTEXTS",
     }).catch(() => undefined);
   }
@@ -40,8 +43,8 @@ chrome.runtime.onInstalled.addListener(() => {
   warmModelsBestEffort();
 });
 
-if (typeof chrome !== "undefined" && chrome.storage?.session?.setAccessLevel) {
-  void chrome.storage.session.setAccessLevel({
+if (ext.storage?.session?.setAccessLevel) {
+  void ext.storage.session.setAccessLevel({
     accessLevel: "TRUSTED_AND_UNTRUSTED_CONTEXTS",
   }).catch(() => undefined);
 }
@@ -59,7 +62,7 @@ function isWarmModelsRequest(
   );
 }
 
-chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
+ext.runtime.onMessage.addListener((message, _sender, sendResponse) => {
   if (isWarmModelsRequest(message)) {
     // Sent by the popup on first open (Popup.tsx) so a fresh service-worker
     // wake-up still gets the model loading before the user hits "Run agent".

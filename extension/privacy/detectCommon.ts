@@ -73,91 +73,110 @@ export function isValidVerhoeff(numStr: string): boolean {
   return c === 0;
 }
 
+export type TextPiiSpan = {
+  category: RedactionCategory;
+  start: number;
+  end: number;
+};
+
+function spansOverlap(a: TextPiiSpan, b: TextPiiSpan): boolean {
+  return a.start < b.end && b.start < a.end;
+}
+
+function collectRegexSpans(
+  text: string,
+  re: RegExp,
+  category: RedactionCategory,
+  accept: (match: string) => boolean = () => true,
+  groupIndex = 0,
+): TextPiiSpan[] {
+  const flags = re.flags.includes("g") ? re.flags : `${re.flags}g`;
+  const copy = new RegExp(re.source, flags);
+  copy.lastIndex = 0;
+  const spans: TextPiiSpan[] = [];
+  let match: RegExpExecArray | null;
+  while ((match = copy.exec(text)) !== null) {
+    if (match[0].length === 0) {
+      copy.lastIndex += 1;
+      continue;
+    }
+    const piece =
+      groupIndex > 0 && match[groupIndex] != null ? match[groupIndex] : match[0];
+    if (!accept(piece)) {
+      continue;
+    }
+    const start =
+      groupIndex > 0 ? match.index + match[0].indexOf(piece) : match.index;
+    spans.push({ category, start, end: start + piece.length });
+  }
+  return spans;
+}
+
+/**
+ * Tight value ranges inside a text node. Higher-priority categories win on overlap
+ * so we redact the secret substring, not the whole paragraph or form row.
+ */
+export function findTextPiiSpans(text: string): TextPiiSpan[] {
+  if (!text) {
+    return [];
+  }
+  const ranked: TextPiiSpan[] = [];
+  const addAll = (candidates: TextPiiSpan[]) => {
+    for (const span of candidates) {
+      if (span.end <= span.start) {
+        continue;
+      }
+      if (ranked.some((existing) => spansOverlap(existing, span))) {
+        continue;
+      }
+      ranked.push(span);
+    }
+  };
+
+  addAll(collectRegexSpans(text, SECRET_KEY_RE, "secret"));
+  addAll(collectRegexSpans(text, EMAIL_RE, "email"));
+  addAll(collectRegexSpans(text, ADDRESS_RE, "address"));
+  addAll(collectRegexSpans(text, NAME_PATTERN_RE, "name", () => true, 1));
+  addAll(
+    collectRegexSpans(text, /(?:\d[ -]*){13,19}\d/g, "payment_data", (m) =>
+      isValidLuhn(m),
+    ),
+  );
+  addAll(
+    collectRegexSpans(text, INDIAN_ID_ISH_RE, "government_id", (m) => {
+      const digits = m.replace(/\D/g, "");
+      return digits.length === 12 && isValidVerhoeff(digits);
+    }),
+  );
+  addAll(
+    collectRegexSpans(text, INDIAN_ID_ISH_RE, "id", (m) => {
+      const digits = m.replace(/\D/g, "");
+      return digits.length === 12 && !isValidVerhoeff(digits);
+    }),
+  );
+  addAll(collectRegexSpans(text, PAN_ISH_RE, "government_id"));
+  addAll(collectRegexSpans(text, PASSPORT_RE, "government_id"));
+  addAll(collectRegexSpans(text, EMPLOYEE_ID_RE, "id"));
+  addAll(collectRegexSpans(text, IFSC_ISH_RE, "id"));
+  addAll(
+    collectRegexSpans(text, PHONE_RE, "phone", (m) => {
+      const digits = m.replace(/\D/g, "");
+      return digits.length >= 10 && digits.length <= 13;
+    }),
+  );
+  return ranked;
+}
+
 export function classifyTextPii(text: string): RedactionCategory | null {
   const trimmed = text.trim();
   if (!trimmed) {
     return null;
   }
-
-  // 1. Secret keys and tokens
-  SECRET_KEY_RE.lastIndex = 0;
-  if (SECRET_KEY_RE.test(trimmed)) {
-    SECRET_KEY_RE.lastIndex = 0;
-    return "secret";
-  }
-  SECRET_KEY_RE.lastIndex = 0;
-
-  // 2. Email addresses
-  EMAIL_RE.lastIndex = 0;
-  if (EMAIL_RE.test(trimmed)) {
-    EMAIL_RE.lastIndex = 0;
-    return "email";
-  }
-  EMAIL_RE.lastIndex = 0;
-
-  // 3. Addresses
-  ADDRESS_RE.lastIndex = 0;
-  if (ADDRESS_RE.test(trimmed)) {
-    ADDRESS_RE.lastIndex = 0;
-    return "address";
-  }
-  ADDRESS_RE.lastIndex = 0;
-
-  // 4. Free-text names
-  NAME_PATTERN_RE.lastIndex = 0;
-  if (NAME_PATTERN_RE.test(trimmed)) {
-    NAME_PATTERN_RE.lastIndex = 0;
-    return "name";
-  }
-  NAME_PATTERN_RE.lastIndex = 0;
-  
-  const digits = trimmed.replace(/\D/g, "");
-
-  // 5. Payment data (Luhn checksum)
-  if (digits.length >= 13 && digits.length <= 19 && isValidLuhn(digits)) {
-    return "payment_data";
-  }
-
-  // 6. Aadhaar 12-digit Indian ID (Verhoeff checksum)
-  INDIAN_ID_ISH_RE.lastIndex = 0;
-  if (digits.length === 12 && INDIAN_ID_ISH_RE.test(trimmed)) {
-    INDIAN_ID_ISH_RE.lastIndex = 0;
-    return isValidVerhoeff(digits) ? "government_id" : "id";
-  }
-  INDIAN_ID_ISH_RE.lastIndex = 0;
-
-  // 7. PAN card & Passport
-  PAN_ISH_RE.lastIndex = 0;
-  PASSPORT_RE.lastIndex = 0;
-  if (PAN_ISH_RE.test(trimmed) || PASSPORT_RE.test(trimmed)) {
-    PAN_ISH_RE.lastIndex = 0;
-    PASSPORT_RE.lastIndex = 0;
-    return "government_id";
-  }
-  PAN_ISH_RE.lastIndex = 0;
-  PASSPORT_RE.lastIndex = 0;
-  
-  // 8. Explicit Employee ID & IFSC
-  EMPLOYEE_ID_RE.lastIndex = 0;
-  IFSC_ISH_RE.lastIndex = 0;
-  if (EMPLOYEE_ID_RE.test(trimmed) || IFSC_ISH_RE.test(trimmed)) {
-    EMPLOYEE_ID_RE.lastIndex = 0;
-    IFSC_ISH_RE.lastIndex = 0;
-    return "id";
-  }
-  EMPLOYEE_ID_RE.lastIndex = 0;
-  IFSC_ISH_RE.lastIndex = 0;
-
-  // 9. Phone numbers
-  PHONE_RE.lastIndex = 0;
-  if (digits.length >= 10 && digits.length <= 13 && PHONE_RE.test(trimmed)) {
-    PHONE_RE.lastIndex = 0;
-    return "phone";
-  }
-  PHONE_RE.lastIndex = 0;
-  
-  return null;
+  return findTextPiiSpans(trimmed)[0]?.category ?? null;
 }
+
+/** Drop a redaction that covers the primary action unless that action is itself PII. */
+export const MAX_SUBMIT_REDACTION_IOU = 0.35;
 
 export function methodForCategory(
   category: RedactionCategory,
@@ -286,7 +305,7 @@ export function protectSubmitControl(
       return true;
     }
     const overlap = iou(region.bbox, submit);
-    if (overlap >= 0.35) {
+    if (overlap >= MAX_SUBMIT_REDACTION_IOU) {
       return false;
     }
     const coversCenter =

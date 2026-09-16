@@ -34,6 +34,16 @@
  * internals of this module changed.
  */
 
+import { extensionApi } from "../utils/browserApi";
+
+function storageAreas(): typeof chrome.storage | undefined {
+  try {
+    return extensionApi().storage;
+  } catch {
+    return typeof chrome !== "undefined" ? chrome.storage : undefined;
+  }
+}
+
 export type DemoVault = {
   name: string;
   employeeId: string;
@@ -189,8 +199,9 @@ async function deriveKeyFromPassphrase(
 
 async function safeSessionGet(key: string): Promise<Record<string, unknown>> {
   try {
-    if (typeof chrome !== "undefined" && chrome.storage?.session) {
-      return await chrome.storage.session.get(key);
+    const session = storageAreas()?.session;
+    if (session) {
+      return await session.get(key);
     }
   } catch {
     // Restricted storage context (e.g. content script without session access level)
@@ -200,16 +211,18 @@ async function safeSessionGet(key: string): Promise<Record<string, unknown>> {
 
 async function safeSessionSet(items: Record<string, unknown>): Promise<void> {
   try {
-    if (typeof chrome !== "undefined" && chrome.storage?.session) {
-      await chrome.storage.session.set(items);
+    const session = storageAreas()?.session;
+    if (session) {
+      await session.set(items);
       return;
     }
   } catch {
     // Ignore restricted context
   }
   try {
-    if (typeof chrome !== "undefined" && chrome.storage?.local) {
-      await chrome.storage.local.set(items);
+    const local = storageAreas()?.local;
+    if (local) {
+      await local.set(items);
     }
   } catch {
     // Ignore
@@ -218,8 +231,9 @@ async function safeSessionSet(items: Record<string, unknown>): Promise<void> {
 
 async function safeLocalGet(key: string): Promise<Record<string, unknown>> {
   try {
-    if (typeof chrome !== "undefined" && chrome.storage?.local) {
-      return await chrome.storage.local.get(key);
+    const local = storageAreas()?.local;
+    if (local) {
+      return await local.get(key);
     }
   } catch {
     // Restricted storage context
@@ -229,8 +243,9 @@ async function safeLocalGet(key: string): Promise<Record<string, unknown>> {
 
 async function safeLocalSet(items: Record<string, unknown>): Promise<void> {
   try {
-    if (typeof chrome !== "undefined" && chrome.storage?.local) {
-      await chrome.storage.local.set(items);
+    const local = storageAreas()?.local;
+    if (local) {
+      await local.set(items);
     }
   } catch {
     // Ignore
@@ -421,8 +436,9 @@ export async function setVaultPassphrase(passphrase: string): Promise<void> {
     [VAULT_PASSPHRASE_MODE_STORAGE_KEY]: true,
   });
   try {
-    if (typeof chrome !== "undefined" && chrome.storage?.local) {
-      await chrome.storage.local.remove(VAULT_KEY_MATERIAL_STORAGE_KEY);
+    const local = storageAreas()?.local;
+    if (local) {
+      await local.remove(VAULT_KEY_MATERIAL_STORAGE_KEY);
     }
   } catch {
     // Ignore

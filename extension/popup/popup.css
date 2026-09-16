@@ -317,6 +317,28 @@ button.capture.secondary {
   font-size: 12px;
 }
 
+.timing-group-label {
+  margin: 8px 0 4px;
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+}
+
 .toggle.three {
   grid-template-columns: 1fr 1fr 1fr;
+}
+
+.toggle-sub {
+  display: block;
+  margin-top: 2px;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.toggle button.active .toggle-sub {
+  color: #9ec5ff;
 }

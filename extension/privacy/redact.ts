@@ -5,6 +5,43 @@ import type {
 } from "../schemas/contracts";
 import type { DetectionRegion } from "../vision/types";
 
+/** Short scheme tags burned into pixels. Never original secret strings. */
+export const CATEGORY_CHIP_LABELS: Record<RedactionCategory, string> = {
+  face: "FACE",
+  password: "PASSWORD",
+  secret: "SECRET",
+  email: "EMAIL",
+  phone: "PHONE",
+  id: "ID",
+  name: "NAME",
+  address: "ADDRESS",
+  payment_data: "PAYMENT",
+  government_id: "ID",
+  credential: "CRED",
+  authentication_token: "TOKEN",
+  other_pii: "PII",
+};
+
+const CATEGORY_CHIP_COLORS: Record<RedactionCategory, string> = {
+  face: "#6b21a8",
+  password: "#7f1d1d",
+  secret: "#9a3412",
+  email: "#115e59",
+  phone: "#1e3a8a",
+  id: "#78350f",
+  name: "#365314",
+  address: "#1e293b",
+  payment_data: "#831843",
+  government_id: "#78350f",
+  credential: "#9a3412",
+  authentication_token: "#9a3412",
+  other_pii: "#334155",
+};
+
+export function categoryChipLabel(category: RedactionCategory): string {
+  return CATEGORY_CHIP_LABELS[category];
+}
+
 function blackout(ctx: CanvasRenderingContext2D, box: BBox): void {
   ctx.save();
   ctx.fillStyle = "#000000";
@@ -90,6 +127,36 @@ function applyMethod(
 }
 
 /**
+ * Paint a category chip inside the already-redacted box so the VLM can see
+ * the scheme. Stays inside the box so it cannot cover Submit.
+ */
+function paintCategoryChip(
+  ctx: CanvasRenderingContext2D,
+  box: BBox,
+  category: RedactionCategory,
+): void {
+  const label = categoryChipLabel(category);
+  const chipH = Math.min(14, Math.max(9, Math.floor(box.height * 0.32)));
+  if (box.width < 12 || box.height < 8 || chipH < 8) {
+    return;
+  }
+  const fontPx = Math.max(8, chipH - 4);
+  ctx.save();
+  ctx.font = `bold ${fontPx}px ui-sans-serif, system-ui, sans-serif`;
+  ctx.textBaseline = "middle";
+  const padX = 4;
+  const textW = ctx.measureText(label).width;
+  const chipW = Math.min(box.width, Math.ceil(textW + padX * 2));
+  const x = box.x;
+  const y = box.y;
+  ctx.fillStyle = CATEGORY_CHIP_COLORS[category];
+  ctx.fillRect(x, y, chipW, chipH);
+  ctx.fillStyle = "#ffffff";
+  ctx.fillText(label, x + padX, y + chipH / 2);
+  ctx.restore();
+}
+
+/**
  * Paint redactions onto a copy of the capture. Does not mutate the source.
  */
 export function redactCapture(
@@ -126,6 +193,9 @@ export function redactCapture(
   );
   for (const region of sorted) {
     applyMethod(ctx, canvas, region.method, region.bbox);
+  }
+  for (const region of sorted) {
+    paintCategoryChip(ctx, region.bbox, region.category);
   }
 
   const dataUrl = canvas.toDataURL(mimeType, quality);

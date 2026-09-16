@@ -6,10 +6,19 @@
 import type { BBox, UiElement, UiElementRole } from "../schemas/contracts";
 import {
   classifyTextPii,
+  findTextPiiSpans,
   methodForCategory,
   scaleCssRectToCapture,
 } from "../privacy/detectCommon";
-import type { DetectionRegion, DomScanResult } from "../vision/types";
+import {
+  associatedLabelText,
+  isHiddenFromAccessibility,
+  METADATA_MATCH_SELECTOR,
+  redactLabelSecrets,
+  STRUCTURAL_SELECTOR,
+  visibleSelectedValue,
+} from "../privacy/visualContext";
+import type { DetectionRegion, DomScanResult, ImageRoi } from "../vision/types";
 
 const PII_AUTOCOMPLETE = new Set([
   "name",
@@ -32,9 +41,12 @@ const PII_AUTOCOMPLETE = new Set([
 
 function roleForElement(el: Element): UiElementRole {
   const tag = el.tagName.toLowerCase();
+  const ariaRole = (el.getAttribute("role") || "").toLowerCase();
   if (
     tag === "button" ||
-    (tag === "input" && (el as HTMLInputElement).type === "submit")
+    ariaRole === "button" ||
+    (tag === "input" &&
+      ["submit", "button", "reset"].includes((el as HTMLInputElement).type))
   ) {
     return "button";
   }
@@ -47,43 +59,76 @@ function roleForElement(el: Element): UiElementRole {
   if (tag === "input" || tag === "textarea") {
     return "input";
   }
-  if (/^h[1-6]$/.test(tag)) {
+  if (/^h[1-6]$/.test(tag) || tag === "th" || tag === "caption" || tag === "legend") {
     return "heading";
   }
   return "other";
 }
 
-function safeLabel(el: Element): string {
-  const tag = el.tagName.toLowerCase();
-  if (/^h[1-6]$/.test(tag) || tag === "label") {
-    const raw = el.textContent?.trim() || tag;
-    const text = raw.slice(0, 80);
-    if (/password|secret|token/i.test(text)) {
-      return "password field";
-    }
-    return text.replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi, "[redacted]");
+function controlText(el: Element): string {
+  if (el instanceof HTMLInputElement && (el.type === "submit" || el.type === "button")) {
+    return (el.value || el.getAttribute("aria-label") || "").trim();
   }
+  if (
+    el instanceof HTMLButtonElement ||
+    el instanceof HTMLAnchorElement ||
+    el.getAttribute("role") === "button"
+  ) {
+    return (el.textContent || el.getAttribute("aria-label") || "").trim();
+  }
+  return "";
+}
+
+function safeLabel(el: Element, root: ParentNode): string {
+  const tag = el.tagName.toLowerCase();
+  if (
+    /^h[1-6]$/.test(tag) ||
+    tag === "label" ||
+    tag === "legend" ||
+    tag === "th" ||
+    tag === "caption" ||
+    tag === "nav" ||
+    tag === "table" ||
+    el.getAttribute("role") === "alert"
+  ) {
+    if (tag === "nav") {
+      return "navigation";
+    }
+    if (tag === "table") {
+      const caption = el.querySelector("caption")?.textContent?.trim();
+      const headers = [...el.querySelectorAll("th")]
+        .map((th) => th.textContent?.trim() || "")
+        .filter(Boolean)
+        .slice(0, 6)
+        .join(", ");
+      const raw = caption || (headers ? `table: ${headers}` : "table");
+      return redactLabelSecrets(raw).slice(0, 80);
+    }
+    const raw = el.textContent?.trim() || tag;
+    return redactLabelSecrets(raw).slice(0, 80);
+  }
+
+  const associated = associatedLabelText(el, root);
   if (el instanceof HTMLSelectElement) {
     const options = [...el.options]
       .map((opt) => opt.textContent?.trim() || "")
       .filter((text) => text.length > 0)
       .join(", ");
-    const name =
-      el.getAttribute("aria-label") || el.id || el.name || "select";
+    const name = associated || el.getAttribute("aria-label") || el.id || el.name || "select";
     const combined = options ? `${name}: ${options}` : name;
-    return combined.slice(0, 80);
+    return redactLabelSecrets(combined).slice(0, 80);
   }
+
+  const fromControl = controlText(el);
   const labelled =
+    associated ||
+    fromControl ||
     el.getAttribute("aria-label") ||
     (el as HTMLInputElement).placeholder ||
     el.getAttribute("name") ||
     el.id ||
-    el.tagName.toLowerCase();
-  const text = labelled.trim().slice(0, 80);
-  if (/password|secret|token/i.test(text)) {
-    return "password field";
-  }
-  return text || "control";
+    tag;
+  return redactLabelSecrets(labelled.trim()).slice(0, 80) || "control";
 }
 
 function categoryFromInput(
@@ -163,6 +208,7 @@ export function scanDomForPii(): DomScanResult {
     elements,
     elementCounter,
   );
+  const imageRois = collectImageRois(document, dpr);
 
   return {
     pageUrl: location.href,
@@ -170,9 +216,42 @@ export function scanDomForPii(): DomScanResult {
     devicePixelRatio: dpr,
     detections,
     elements,
+    imageRois,
     submitBBox,
     scanMs: Math.round(performance.now() - scanStarted),
   };
+}
+
+/**
+ * Geometry of visible photos/avatars for the offscreen face model.
+ * Reports boxes only — never image bytes or pixel data.
+ */
+function collectImageRois(root: ParentNode, dpr: number): ImageRoi[] {
+  const rois: ImageRoi[] = [];
+  const nodes = root.querySelectorAll("img, video, canvas");
+  nodes.forEach((node) => {
+    const el = node as HTMLElement;
+    if (el.getAttribute("aria-hidden") === "true") {
+      return;
+    }
+    if (el.getAttribute("role") === "presentation") {
+      return;
+    }
+    const rect = el.getBoundingClientRect();
+    if (rect.width < 32 || rect.height < 32) {
+      return;
+    }
+    if (
+      rect.bottom < 0 ||
+      rect.right < 0 ||
+      rect.top > window.innerHeight ||
+      rect.left > window.innerWidth
+    ) {
+      return;
+    }
+    rois.push({ bbox: scaleCssRectToCapture(rect, dpr) });
+  });
+  return rois;
 }
 
 function collectFromRoot(
@@ -184,10 +263,9 @@ function collectFromRoot(
   iframeOffset: { x: number; y: number } = { x: 0, y: 0 },
 ): BBox | null {
   let submitBBox: BBox | null = null;
+  let currentGroup: string | undefined;
 
-  const selector =
-    "input, textarea, select, button, a[href], [data-pl-id], h1, h2, h3, h4, h5, h6, label, iframe";
-  const nodes = root.querySelectorAll(selector);
+  const nodes = root.querySelectorAll(STRUCTURAL_SELECTOR);
 
   nodes.forEach((node) => {
     const el = node as HTMLElement;
@@ -216,6 +294,10 @@ function collectFromRoot(
       return;
     }
 
+    if (isHiddenFromAccessibility(el)) {
+      return;
+    }
+
     const rawRect = el.getBoundingClientRect();
     if (rawRect.width < 2 || rawRect.height < 2) {
       return;
@@ -231,15 +313,6 @@ function collectFromRoot(
       width: rawRect.width,
       height: rawRect.height,
     };
-
-    if (
-      rect.bottom < 0 ||
-      rect.right < 0 ||
-      rect.top > window.innerHeight ||
-      rect.left > window.innerWidth
-    ) {
-      return;
-    }
 
     const bbox = scaleCssRectToCapture(rect as DOMRect, dpr);
     const plId =
@@ -257,27 +330,51 @@ function collectFromRoot(
       }
     }
 
-    const isSubmit =
+    const label = safeLabel(el, root);
+    const role = roleForElement(el);
+    const isProtectedSubmit =
       el.id === "submit-claim" ||
       plId === "submit-claim" ||
+      el.id === "submit-profile" ||
       (el instanceof HTMLButtonElement && el.type === "submit") ||
-      (el instanceof HTMLInputElement && el.type === "submit");
+      (el instanceof HTMLInputElement && el.type === "submit") ||
+      (role === "button" && /\bsubmit\b/i.test(label));
 
-    if (isSubmit) {
+    if (isProtectedSubmit) {
       submitBBox = bbox;
     }
 
-    if (
-      el.matches(
-        "input, textarea, select, button, a[href], [data-pl-id], h1, h2, h3, h4, h5, h6, label",
-      )
-    ) {
-      elements.push({
+    if (el.matches(METADATA_MATCH_SELECTOR)) {
+      if (role === "heading") {
+        currentGroup = plId;
+      }
+      const selected = visibleSelectedValue(el);
+      const disabled = "disabled" in el ? Boolean((el as HTMLInputElement).disabled) : false;
+      const invalid = el.getAttribute("aria-invalid") === "true";
+      const forceSubmitLabel =
+        el.id === "submit-claim" ||
+        plId === "submit-claim" ||
+        (el instanceof HTMLButtonElement && el.type === "submit") ||
+        (el instanceof HTMLInputElement && el.type === "submit");
+      const item: UiElement = {
         id: plId,
-        role: roleForElement(el),
-        label: isSubmit ? "Submit" : safeLabel(el),
+        role,
+        label: forceSubmitLabel ? "Submit" : label,
         bbox,
-      });
+      };
+      if (currentGroup && role !== "heading") {
+        item.group = currentGroup;
+      }
+      if (selected) {
+        item.selected = selected;
+      }
+      if (disabled) {
+        item.disabled = true;
+      }
+      if (invalid) {
+        item.invalid = true;
+      }
+      elements.push(item);
     }
 
     if (el.shadowRoot) {
@@ -303,12 +400,13 @@ function collectFromRoot(
       !parent.closest("script, style, noscript, textarea, input") &&
       raw.trim().length >= 6
     ) {
-      const category = classifyTextPii(raw);
-      if (category) {
+      const spans = findTextPiiSpans(raw);
+      for (const span of spans) {
         let bbox: BBox | null = null;
         try {
           const range = document.createRange();
-          range.selectNodeContents(textNode);
+          range.setStart(textNode, span.start);
+          range.setEnd(textNode, span.end);
           const rangeRect = range.getBoundingClientRect();
           if (rangeRect.width >= 2 && rangeRect.height >= 2) {
             const adjustedRect = {
@@ -324,7 +422,7 @@ function collectFromRoot(
             bbox = scaleCssRectToCapture(adjustedRect as DOMRect, dpr);
           }
         } catch {
-          /* fallback */
+          /* fallback to node box */
         }
 
         if (!bbox) {
@@ -345,7 +443,7 @@ function collectFromRoot(
         }
 
         if (bbox) {
-          pushDetection(detections, category, bbox, "regex", 0.7);
+          pushDetection(detections, span.category, bbox, "regex", 0.7);
         }
       }
     }

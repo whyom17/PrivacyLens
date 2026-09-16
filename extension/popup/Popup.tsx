@@ -9,24 +9,12 @@ import {
   type RunAgentStepResponse,
 } from "../utils/messages";
 import { Dashboard } from "../ui/Dashboard";
+import { openSidebarOrPanel, sendRuntimeMessage } from "../utils/browserApi";
 
 const DEFAULT_TASK = "Submit reimbursement form";
 
 function send<T>(message: object): Promise<T> {
-  return new Promise((resolve, reject) => {
-    chrome.runtime.sendMessage(message, (response: T | undefined) => {
-      const err = chrome.runtime.lastError?.message;
-      if (err) {
-        reject(new Error(err));
-        return;
-      }
-      if (response === undefined) {
-        reject(new Error("No response. Reload the SecureLens extension."));
-        return;
-      }
-      resolve(response);
-    });
-  });
+  return sendRuntimeMessage<T>(message);
 }
 
 export function Popup() {
@@ -41,9 +29,7 @@ export function Popup() {
   // Fire-and-forget: failures here don't block the UI, they just mean the
   // first real capture pays the cold-start cost and fails closed there.
   useEffect(() => {
-    chrome.runtime.sendMessage({ type: OFFSCREEN_WARM_MODELS }, () => {
-      void chrome.runtime.lastError;
-    });
+    void sendRuntimeMessage({ type: OFFSCREEN_WARM_MODELS }).catch(() => undefined);
   }, []);
 
   async function onSanitize(): Promise<void> {
@@ -109,12 +95,15 @@ export function Popup() {
   }
 
   async function onOpenSidePanel(): Promise<void> {
-    const win = await chrome.windows.getCurrent();
-    if (win.id === undefined) {
-      setLocalError("Could not open the side panel (no window id).");
-      return;
+    try {
+      await openSidebarOrPanel();
+    } catch (caught) {
+      setLocalError(
+        caught instanceof Error
+          ? caught.message
+          : "Could not open the side panel.",
+      );
     }
-    await chrome.sidePanel.open({ windowId: win.id });
   }
 
   return (

@@ -1,9 +1,3 @@
-# Cursor
-.cursor/
-AGENTS.md
-IDEA.md
-CURSOR_WORKFLOW.md
-
 # Secrets
 .env
 .env.*
@@ -12,6 +6,7 @@ CURSOR_WORKFLOW.md
 # Node
 node_modules/
 dist/
+dist-firefox/
 *.tsbuildinfo
 
 # Python
@@ -22,7 +17,7 @@ __pycache__/
 .pytest_cache/
 .mypy_cache/
 
-# Models and captures (download via scripts; do not commit raw screens)
+# Models and captures (download via models/download_models.sh)
 models/**/*.onnx
 models/**/*.bin
 models/**/*.wasm
@@ -37,21 +32,7 @@ captures/
 !demo/**/*.png
 !demo/**/*.jpg
 !demo/**/*.jpeg
-!benchmark/**/*.png
-!benchmark/**/*.jpg
-!benchmark/**/*.jpeg
 !extension/icons/*.png
-
-# Benchmark: generated reports and throwaway Playwright profile/extension copy
-benchmark/reports/*.json
-benchmark/reports/*.md
-benchmark/reports/.bench-extension/
-benchmark/reports/.bench-resource-extension/
-benchmark/reports/.bench-latency-extension/
-benchmark/reports/.chrome-profile/
-benchmark/reports/.chrome-profile-resource/
-benchmark/reports/.chrome-profile-latency/
-!benchmark/reports/.gitkeep
 
 # OS / editor
 .DS_Store

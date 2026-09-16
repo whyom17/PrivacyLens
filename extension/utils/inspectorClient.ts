@@ -8,6 +8,7 @@ export type InspectorLast = {
   imageDataUrl: string | null;
   task: string | null;
   redactionCount: number;
+  redactionCategories: string[];
 };
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -54,6 +55,7 @@ export async function fetchInspectorLast(
     imageDataUrl: null,
     task: null,
     redactionCount: 0,
+    redactionCategories: [],
   };
   const response = await fetch(`${base}/api/inspector/last`);
   if (!response.ok) {
@@ -65,8 +67,14 @@ export async function fetchInspectorLast(
   }
   const body = parsed.body;
   let redactionCount = 0;
+  const redactionCategories: string[] = [];
   if (isRecord(body) && isRecord(body.context) && Array.isArray(body.context.redactions)) {
     redactionCount = body.context.redactions.length;
+    for (const region of body.context.redactions) {
+      if (isRecord(region) && typeof region.category === "string") {
+        redactionCategories.push(region.category);
+      }
+    }
   }
   return {
     received: true,
@@ -78,5 +86,6 @@ export async function fetchInspectorLast(
     task:
       isRecord(body) && typeof body.task === "string" ? body.task : null,
     redactionCount,
+    redactionCategories,
   };
 }

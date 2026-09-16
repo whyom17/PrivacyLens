@@ -6,6 +6,10 @@ import type {
   OffscreenWarmModelsResponse,
 } from "../utils/messages";
 import {
+  inferenceReloadHint,
+  supportsOffscreenDocument,
+} from "../utils/browserApi";
+import {
   OFFSCREEN_CHANNEL,
   isOffscreenReply,
   type OffscreenEnvelope,
@@ -33,7 +37,7 @@ export async function callOffscreen<T>(
       const timer = setTimeout(() => {
         reject(
           new Error(
-            `Offscreen document did not reply within ${timeoutMs}ms. Reload SecureLens on chrome://extensions.`,
+            `Inference host did not reply within ${timeoutMs}ms. ${inferenceReloadHint()}`,
           ),
         );
       }, timeoutMs);
@@ -64,11 +68,7 @@ async function pingOffscreen(timeoutMs: number): Promise<boolean> {
   }
 }
 
-export async function ensureOffscreenDocument(): Promise<void> {
-  if (await pingOffscreen(400)) {
-    return;
-  }
-
+async function ensureChromeOffscreenDocument(): Promise<void> {
   const contexts = await chrome.runtime.getContexts({
     contextTypes: [chrome.runtime.ContextType.OFFSCREEN_DOCUMENT],
   });
@@ -93,6 +93,21 @@ export async function ensureOffscreenDocument(): Promise<void> {
       });
   }
   await creating;
+}
+
+/**
+ * Chrome: chrome.offscreen document (DOM + WASM; SW has no canvas).
+ * Firefox: the same offscreen/main.ts module is loaded in background/index.html.
+ * Raw frames stay on an in-memory canvas in that privileged page — not disk.
+ */
+export async function ensureOffscreenDocument(): Promise<void> {
+  if (await pingOffscreen(400)) {
+    return;
+  }
+
+  if (supportsOffscreenDocument()) {
+    await ensureChromeOffscreenDocument();
+  }
 
   for (let attempt = 0; attempt < 40; attempt += 1) {
     if (await pingOffscreen(250)) {
@@ -101,7 +116,7 @@ export async function ensureOffscreenDocument(): Promise<void> {
     await sleep(50);
   }
   throw new Error(
-    "Offscreen sanitizer did not become ready. Reload SecureLens on chrome://extensions, then try again.",
+    `Inference host did not become ready. ${inferenceReloadHint()}`,
   );
 }
 
@@ -125,15 +140,17 @@ export async function sanitizeHeldFrameOffscreen(
 /** Runs face detection on the already-ingested capture. See runDetectFaces
  * in offscreen/main.ts — fired in parallel with the content script's DOM
  * scan by the caller (Phase 8 parallelization). */
-export async function detectFacesOffscreen(): Promise<OffscreenDetectFacesResponse> {
+export async function detectFacesOffscreen(
+  imageRois: import("../vision/types").ImageRoi[] = [],
+): Promise<OffscreenDetectFacesResponse> {
   await ensureOffscreenDocument();
   return callOffscreen<OffscreenDetectFacesResponse>(
-    { type: "OFFSCREEN_DETECT_FACES" },
+    { type: "OFFSCREEN_DETECT_FACES", imageRois },
     30_000,
   );
 }
 
-/** Warms the vision model in the offscreen document so the first real
+/** Warms the vision model in the inference host so the first real
  * capture isn't a cold start. Safe to call repeatedly — the underlying
  * loader memoizes the in-flight/loaded detector. */
 export async function warmModelsOffscreen(): Promise<OffscreenWarmModelsResponse> {

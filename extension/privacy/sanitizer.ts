@@ -21,6 +21,7 @@ import type {
 import { tokenManager } from "./tokenManager";
 import { auditLogger } from "./auditLogger";
 import { pipelineCache } from "./cache";
+import { mergeVisualLayout } from "./visualLayout";
 
 /**
  * Raw capture pass-through remains forbidden.
@@ -30,6 +31,11 @@ export function sanitizeForNetwork(_capture: LocalCapture): never {
   throw new Error(
     "Pass-through of LocalCapture is blocked. Use buildSanitizedContext after local vision + PII redaction.",
   );
+}
+
+function base64DecodedBytes(b64: string): number {
+  const padding = b64.endsWith("==") ? 2 : b64.endsWith("=") ? 1 : 0;
+  return Math.floor((b64.length * 3) / 4) - padding;
 }
 
 function emptyCounts(): Record<RedactionCategory, number> {
@@ -75,13 +81,23 @@ function countByCategory(
 }
 
 function stripSecretLabels(elements: UiElement[]): UiElement[] {
-  return elements.map((el) => ({
-    ...el,
-    label: el.label.replace(
+  return elements.map((el) => {
+    const label = el.label.replace(
       /[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi,
       "[redacted]",
-    ),
-  }));
+    );
+    const selected = el.selected
+      ? el.selected.replace(
+          /[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi,
+          "[redacted]",
+        )
+      : undefined;
+    return {
+      ...el,
+      label,
+      ...(selected ? { selected } : {}),
+    };
+  });
 }
 
 export type SanitizePipelineInput = {
@@ -203,7 +219,14 @@ export async function buildSanitizedContext(
   const redactionMs = Math.round(performance.now() - redactionStarted);
 
   const redactions = toRedactionRegions(fused);
-  const elements = stripSecretLabels(input.dom.elements);
+  const withLayout = mergeVisualLayout(
+    input.dom.elements,
+    input.vision.layoutRegions ?? [],
+    input.dom.submitBBox,
+    width,
+    height,
+  );
+  const elements = stripSecretLabels(withLayout);
 
   // Generate or collect scoped tokens for detected sensitive fields
   const sessionId = input.dom.pageUrl; // Fallback session id if not provided
@@ -241,6 +264,7 @@ export async function buildSanitizedContext(
 
   const payloadJson = JSON.stringify(payload);
   const payloadBytes = new TextEncoder().encode(payloadJson).length;
+  const jpegBytes = base64DecodedBytes(payload.image.data_base64);
   const serializationMs = Math.round(performance.now() - serializeStarted);
 
   auditLogger.log(
@@ -251,6 +275,11 @@ export async function buildSanitizedContext(
   );
 
   const context = SanitizedContext.fromPayload(payload);
+  const visionFaces = fused.filter(
+    (d) => d.category === "face" && d.source === "vision",
+  );
+  const faceCount = visionFaces.length;
+  const faceSource = faceCount > 0 ? ("vision" as const) : ("none" as const);
   const timings: SanitizeTimings = {
     captureMs: input.captureMs,
     visionMs,
@@ -280,7 +309,10 @@ export async function buildSanitizedContext(
       modelBytes: vision.modelBytes,
       cacheHit,
       payloadBytes,
+      jpegBytes,
       heapBytes,
+      faceCount,
+      faceSource,
     },
   };
 }

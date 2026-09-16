@@ -1,5 +1,6 @@
 import { defineManifest } from "@crxjs/vite-plugin";
 
+/** Chrome MV3. */
 export default defineManifest({
   manifest_version: 3,
   name: "SecureLens",
@@ -49,7 +50,7 @@ export default defineManifest({
     "http://127.0.0.1:8000/*",
     "http://localhost:8000/*",
   ],
-  // MediaPipe BlazeFace compiles WASM in the offscreen document.
+  // MediaPipe BlazeFace + ONNX Runtime Web compile WASM in the offscreen document.
   // MV3 allows wasm-unsafe-eval; it does not allow general unsafe-eval.
   content_security_policy: {
     extension_pages:

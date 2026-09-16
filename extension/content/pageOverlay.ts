@@ -1,6 +1,42 @@
+import { overlayPositionAvoidingSubmit } from "./overlayLayout";
+
 type OverlayKind = "confirm" | "prompt";
 
 let active: { host: HTMLDivElement; kind: OverlayKind } | null = null;
+
+function submitControl(): HTMLElement | null {
+  return document.querySelector<HTMLElement>(
+    '#submit-claim, [data-pl-id="submit-claim"], button[type="submit"], input[type="submit"]',
+  );
+}
+
+function placeAwayFromSubmit(wrap: HTMLElement): void {
+  wrap.style.left = "16px";
+  wrap.style.right = "auto";
+  wrap.style.margin = "0";
+  wrap.style.top = "16px";
+  wrap.style.maxWidth = "420px";
+  wrap.style.width = "min(420px, calc(100vw - 32px))";
+  const submit = submitControl();
+  const submitBox = submit?.getBoundingClientRect() ?? null;
+  const panel = wrap.getBoundingClientRect();
+  const pos = overlayPositionAvoidingSubmit(
+    submitBox
+      ? {
+          left: submitBox.left,
+          top: submitBox.top,
+          right: submitBox.right,
+          bottom: submitBox.bottom,
+          width: submitBox.width,
+          height: submitBox.height,
+        }
+      : null,
+    { width: window.innerWidth, height: window.innerHeight },
+    { width: panel.width || 420, height: panel.height || 140 },
+  );
+  wrap.style.top = `${pos.top}px`;
+  wrap.style.left = `${pos.left}px`;
+}
 
 function removeOverlay(): void {
   if (!active) {
@@ -25,11 +61,12 @@ function attachPanel(): { host: HTMLDivElement; shadow: ShadowRoot } {
       pointer-events: auto;
       position: fixed;
       left: 16px;
-      right: 16px;
+      right: auto;
       top: 16px;
       bottom: auto;
-      max-width: 480px;
-      margin: 0 auto;
+      max-width: 420px;
+      width: min(420px, calc(100vw - 32px));
+      margin: 0;
       background: #0b1220;
       color: #e8eef8;
       border: 1px solid #3d8bfd;
@@ -84,6 +121,7 @@ export function promptHighRiskConfirm(): Promise<boolean> {
       </div>
     `;
     shadow.append(wrap);
+    placeAwayFromSubmit(wrap);
     const finish = (value: boolean) => {
       removeOverlay();
       resolve(value);
@@ -115,6 +153,7 @@ export function promptLocalValue(safeLabel: string): Promise<string | null> {
       body.textContent = `Enter a value for ${safeLabel}. It is typed locally and is not sent to the agent server.`;
     }
     shadow.append(wrap);
+    placeAwayFromSubmit(wrap);
     const input = wrap.querySelector("input");
     const finish = (value: string | null) => {
       removeOverlay();

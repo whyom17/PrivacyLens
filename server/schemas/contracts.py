@@ -63,6 +63,10 @@ class UiElement(BaseModel):
     role: UiElementRole
     label: str
     bbox: BBox
+    group: str | None = None
+    selected: str | None = None
+    disabled: bool | None = None
+    invalid: bool | None = None
 
 
 class SanitizedImage(BaseModel):

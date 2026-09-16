@@ -15,6 +15,7 @@ import {
   type OffscreenWarmModelsResponse,
 } from "../utils/messages";
 import { detectFaces, warmVisionModels } from "../vision/faceDetector";
+import { detectScreenLayout, warmScreenLayoutModel } from "../vision/screenReader";
 import {
   OFFSCREEN_CHANNEL,
   isOffscreenEnvelope,
@@ -22,7 +23,8 @@ import {
   type OffscreenRpcRequest,
 } from "../utils/offscreenChannel";
 
-/** In-memory canvas copy of the last capture. Never written to disk or network. */
+/** In-memory canvas copy of the last capture. Never written to disk or network.
+ * Runs in Chrome's offscreen document or Firefox's privileged background page. */
 let heldCanvas: HTMLCanvasElement | null = null;
 
 function decodeDataUrl(dataUrl: string): Promise<HTMLImageElement> {
@@ -111,7 +113,9 @@ function isWarmModelsRequest(
  * content script's DOM/regex PII scan (Phase 8 parallelization) instead of
  * waiting for the DOM scan before starting vision inference.
  */
-async function runDetectFaces(): Promise<OffscreenDetectFacesResponse> {
+async function runDetectFaces(
+  request: OffscreenDetectFacesRequest,
+): Promise<OffscreenDetectFacesResponse> {
   if (!heldCanvas) {
     return {
       ok: false,
@@ -122,7 +126,16 @@ async function runDetectFaces(): Promise<OffscreenDetectFacesResponse> {
     };
   }
   try {
-    const vision = await detectFaces(heldCanvas);
+    const [faces, layout] = await Promise.all([
+      detectFaces(heldCanvas, request.imageRois ?? []),
+      detectScreenLayout(heldCanvas),
+    ]);
+    const vision = {
+      ...faces,
+      layoutRegions: layout.regions,
+      inferenceMs: Math.max(faces.inferenceMs, layout.inferenceMs),
+      modelBytes: faces.modelBytes + layout.modelBytes,
+    };
     return { ok: true, vision };
   } catch (caught) {
     const messageText =
@@ -135,8 +148,17 @@ async function runDetectFaces(): Promise<OffscreenDetectFacesResponse> {
 }
 
 async function runWarmModels(): Promise<OffscreenWarmModelsResponse> {
-  const status = await warmVisionModels();
-  return { ok: true, status };
+  try {
+    const [status] = await Promise.all([
+      warmVisionModels(),
+      warmScreenLayoutModel(),
+    ]);
+    return { ok: true, status };
+  } catch (caught) {
+    const messageText =
+      caught instanceof Error ? caught.message : "Model warm-up failed.";
+    return { ok: false, error: { code: "vision_failed", message: messageText } };
+  }
 }
 
 async function runSanitize(
@@ -191,7 +213,7 @@ async function handleRpc(
     return runWarmModels();
   }
   if (isDetectFacesRequest(message)) {
-    return runDetectFaces();
+    return runDetectFaces(message);
   }
   if (isIngestRequest(message)) {
     try {

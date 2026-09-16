@@ -1,5 +1,6 @@
 import { captureAndSanitizeDemoTab, ensureDemoContentScript } from "./captureTab";
 import { sendAgentStep } from "../network/sendAgentStep";
+import { logLocalTelemetry } from "../telemetry";
 import { SanitizedContext } from "../privacy/sanitizedContext";
 import {
   isHighRiskClick,
@@ -19,15 +20,12 @@ import {
 } from "../utils/messages";
 import type { AgentAction } from "../schemas/contracts";
 import { publishDashboard } from "./dashboardStore";
+import { ext, lastErrorMessage } from "../utils/browserApi";
 
 function delay(ms: number): Promise<void> {
   return new Promise((resolve) => {
     setTimeout(resolve, ms);
   });
-}
-
-function lastErrorMessage(): string | undefined {
-  return chrome.runtime.lastError?.message;
 }
 
 function isNoReceiver(message: string): boolean {
@@ -39,43 +37,41 @@ function broadcastProgress(
   phase: "capture" | "vlm" | "confirm" | "execute" | "done" | "error",
   message: string,
 ): void {
-  chrome.runtime.sendMessage(
-    {
-      type: AGENT_LOOP_PROGRESS,
-      stepIndex,
-      phase,
-      message,
-    },
-    () => {
-      void chrome.runtime.lastError;
-    },
-  );
+  const progress = ext.runtime.sendMessage({
+    type: AGENT_LOOP_PROGRESS,
+    stepIndex,
+    phase,
+    message,
+  }) as Promise<unknown> | void;
+  if (progress && typeof progress.then === "function") {
+    void progress.catch(() => undefined);
+  }
 }
 
 async function waitTabComplete(tabId: number, timeoutMs: number): Promise<void> {
-  const tab = await chrome.tabs.get(tabId);
+  const tab = await ext.tabs.get(tabId);
   if (tab.status === "complete") {
     return;
   }
   await new Promise<void>((resolve, reject) => {
     const timer = setTimeout(() => {
-      chrome.tabs.onUpdated.removeListener(onUpdated);
+      ext.tabs.onUpdated.removeListener(onUpdated);
       reject(new Error("Timed out waiting for the page to finish loading."));
     }, timeoutMs);
     function onUpdated(id: number, info: chrome.tabs.TabChangeInfo): void {
       if (id === tabId && info.status === "complete") {
         clearTimeout(timer);
-        chrome.tabs.onUpdated.removeListener(onUpdated);
+        ext.tabs.onUpdated.removeListener(onUpdated);
         resolve();
       }
     }
-    chrome.tabs.onUpdated.addListener(onUpdated);
+    ext.tabs.onUpdated.addListener(onUpdated);
   });
 }
 
 async function sendToContent<T>(tabId: number, message: object): Promise<T> {
   try {
-    const first = (await chrome.tabs.sendMessage(tabId, message)) as T | undefined;
+    const first = (await ext.tabs.sendMessage(tabId, message)) as T | undefined;
     const err = lastErrorMessage();
     if (!err && first !== undefined) {
       return first;
@@ -93,7 +89,7 @@ async function sendToContent<T>(tabId: number, message: object): Promise<T> {
 
   await ensureDemoContentScript(tabId);
   await delay(60);
-  const retry = (await chrome.tabs.sendMessage(tabId, message)) as T | undefined;
+  const retry = (await ext.tabs.sendMessage(tabId, message)) as T | undefined;
   const retryErr = lastErrorMessage();
   if (retryErr) {
     throw new Error(retryErr);
@@ -166,11 +162,16 @@ export async function runAgentLoop(task: string): Promise<RunAgentLoopResponse> 
         lastTimings: sanitized.timings,
         visionBackend: sanitized.visionBackend,
         modelBytes: sanitized.modelBytes,
+        lastPayloadBytes: sanitized.payloadBytes,
+        lastJpegBytes: sanitized.jpegBytes,
+        lastHeapBytes: sanitized.heapBytes ?? null,
         originalPreviewDataUrl: sanitized.originalPreviewDataUrl,
         sanitizedPreviewDataUrl: sanitized.sanitizedPreviewDataUrl,
+        faceCount: sanitized.faceCount,
+        faceSource: sanitized.faceSource,
       });
 
-      const [tab] = await chrome.tabs.query({
+      const [tab] = await ext.tabs.query({
         active: true,
         currentWindow: true,
       });
@@ -231,6 +232,9 @@ export async function runAgentLoop(task: string): Promise<RunAgentLoopResponse> 
 
       await publishDashboard({
         lastNetworkMs: planned.networkMs,
+        lastPayloadBytes: sanitized.payloadBytes,
+        lastJpegBytes: sanitized.jpegBytes,
+        lastHeapBytes: sanitized.heapBytes ?? null,
         clientRequestSha256: planned.requestSha256,
         lastAction: {
           type: effectiveAction.type,
@@ -272,6 +276,25 @@ export async function runAgentLoop(task: string): Promise<RunAgentLoopResponse> 
           executeMs: 0,
         });
         broadcastProgress(stepIndex, "done", "Agent returned done.");
+        logLocalTelemetry({
+          timings: {
+            ...sanitized.timings,
+            networkMs: planned.networkMs,
+            executeMs: 0,
+          },
+          visionBackend: sanitized.visionBackend,
+          modelBytes: sanitized.modelBytes,
+          detectionCounts: sanitized.detectionCounts,
+          redactionCount: sanitized.redactions.length,
+          payloadBytes: sanitized.payloadBytes,
+          jpegBytes: sanitized.jpegBytes,
+          heapBytes: sanitized.heapBytes,
+          cacheHit: sanitized.cacheHit,
+          faceCount: sanitized.faceCount,
+          faceSource: sanitized.faceSource,
+          networkMs: planned.networkMs,
+          executeMs: 0,
+        });
         await publishDashboard({
           loopStatus: "completed",
           progress: "",
@@ -347,6 +370,25 @@ export async function runAgentLoop(task: string): Promise<RunAgentLoopResponse> 
         outcome: executed.outcome,
         captureMs: sanitized.timings.captureMs,
         visionMs: sanitized.timings.visionMs,
+        networkMs: planned.networkMs,
+        executeMs,
+      });
+      logLocalTelemetry({
+        timings: {
+          ...sanitized.timings,
+          networkMs: planned.networkMs,
+          executeMs,
+        },
+        visionBackend: sanitized.visionBackend,
+        modelBytes: sanitized.modelBytes,
+        detectionCounts: sanitized.detectionCounts,
+        redactionCount: sanitized.redactions.length,
+        payloadBytes: sanitized.payloadBytes,
+        jpegBytes: sanitized.jpegBytes,
+        heapBytes: sanitized.heapBytes,
+        cacheHit: sanitized.cacheHit,
+        faceCount: sanitized.faceCount,
+        faceSource: sanitized.faceSource,
         networkMs: planned.networkMs,
         executeMs,
       });

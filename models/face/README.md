@@ -7,6 +7,7 @@ On-device face detection for Phase 2. Pixels → boxes; blur applied in `privacy
 | Path | Role |
 |------|------|
 | `blaze_face_short_range.tflite` | BlazeFace short-range float16 (~0.22 MB) |
+| `blaze_face_full_range.tflite` | BlazeFace full-range float16 (~1.0 MB), smaller in-frame faces |
 | `wasm/` | MediaPipe Tasks Vision WASM runtime (~34 MB) |
 | `SIZE.txt` | Written by the download script |
 

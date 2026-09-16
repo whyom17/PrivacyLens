@@ -1,6 +1,7 @@
 /**
  * Shared wire contracts. Keep in sync with server/schemas/contracts.py.
- * RedactionRegion never includes originalText.
+ * RedactionRegion never includes originalText. Category chips on the image
+ * are short tags (FACE, PASSWORD, …), not original strings.
  */
 
 export type ActionType =
@@ -68,6 +69,12 @@ export interface UiElement {
   role: UiElementRole;
   label: string;
   bbox: BBox;
+  /** Nearest heading / section id for page hierarchy. Never a secret. */
+  group?: string;
+  /** Current non-secret select/checkbox value already visible on the page. */
+  selected?: string;
+  disabled?: boolean;
+  invalid?: boolean;
 }
 
 export interface SanitizedImage {

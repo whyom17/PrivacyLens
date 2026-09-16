@@ -1,4 +1,5 @@
 import { isDemoCaptureUrl } from "../utils/origin";
+import { ext } from "../utils/browserApi";
 import {
   EXECUTE_ACTION,
   HIGH_RISK_CONFIRM,
@@ -35,7 +36,7 @@ export function registerContentScriptBindings(): void {
     ensurePlIds();
   }
 
-  chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
+  ext.runtime.onMessage.addListener((message, _sender, sendResponse) => {
     if (!isRecord(message) || typeof message.type !== "string") {
       return false;
     }

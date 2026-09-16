@@ -34,8 +34,13 @@ export function logLocalTelemetry(input: {
   detectionCounts: Record<string, number>;
   redactionCount: number;
   payloadBytes?: number;
+  jpegBytes?: number;
   heapBytes?: number;
   cacheHit?: boolean;
+  faceCount?: number;
+  faceSource?: "vision" | "none";
+  networkMs?: number;
+  executeMs?: number;
 }): void {
   const line = {
     event: "securelens_sanitize",
@@ -45,6 +50,9 @@ export function logLocalTelemetry(input: {
     redactionMs: input.timings.redactionMs,
     serializationMs: input.timings.serializationMs,
     totalMs: input.timings.totalMs,
+    localPreprocessMs: input.timings.totalMs,
+    networkMs: input.networkMs ?? input.timings.networkMs,
+    executeMs: input.executeMs ?? input.timings.executeMs,
     visionBackend: input.visionBackend,
     modelBytes: input.modelBytes,
     modelSize: formatModelSize(input.modelBytes),
@@ -52,9 +60,13 @@ export function logLocalTelemetry(input: {
     redactionCount: input.redactionCount,
     payloadBytes: input.payloadBytes,
     payloadSize: input.payloadBytes ? formatModelSize(input.payloadBytes) : undefined,
+    jpegBytes: input.jpegBytes,
+    jpegSize: input.jpegBytes ? formatModelSize(input.jpegBytes) : undefined,
     heapBytes: input.heapBytes,
     heapSize: input.heapBytes ? formatModelSize(input.heapBytes) : undefined,
     cacheHit: input.cacheHit ?? false,
+    faceCount: input.faceCount,
+    faceSource: input.faceSource,
   };
   console.info("[SecureLens telemetry]", line);
 }

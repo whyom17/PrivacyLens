@@ -51,7 +51,10 @@ export type CaptureAndSanitizeResponse =
       modelBytes: number;
       cacheHit?: boolean;
       payloadBytes?: number;
+      jpegBytes?: number;
       heapBytes?: number;
+      faceCount: number;
+      faceSource: import("../vision/types").FaceSource;
       sanitizedPayload: import("../schemas/contracts").SanitizedContextPayload;
     }
   | { ok: false; error: AgentError };
@@ -95,6 +98,7 @@ export type OffscreenSanitizeResponse =
 
 export type OffscreenDetectFacesRequest = {
   type: typeof OFFSCREEN_DETECT_FACES;
+  imageRois?: import("../vision/types").ImageRoi[];
 };
 
 export type OffscreenDetectFacesResponse =
@@ -105,10 +109,9 @@ export type OffscreenWarmModelsRequest = {
   type: typeof OFFSCREEN_WARM_MODELS;
 };
 
-export type OffscreenWarmModelsResponse = {
-  ok: true;
-  status: import("../vision/faceDetector").VisionStatus;
-};
+export type OffscreenWarmModelsResponse =
+  | { ok: true; status: import("../vision/faceDetector").VisionStatus }
+  | { ok: false; error: AgentError };
 
 export type ScanDomPiiRequest = {
   type: typeof SCAN_DOM_PII;
